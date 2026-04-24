@@ -1,0 +1,1839 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Java מתקדם — קבצים ו־Serialization</title>
+  <style>
+    :root{
+      --bg:#f7faff; --ink:#172033; --muted:#62728d; --panel:#ffffff;
+      --blue:#2457d6; --cyan:#06b6d4; --teal:#14b8a6; --violet:#7c3aed; --gold:#f59e0b;
+      --line:#dce6f7; --soft:#edf4ff; --code:#07111f; --radius:26px;
+      --shadow:0 24px 70px rgba(28,49,90,.14);
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{
+      margin:0; color:var(--ink);
+      font-family:system-ui,-apple-system,"Segoe UI",Arial,"Noto Sans Hebrew",sans-serif;
+      line-height:1.75;
+      background:
+        radial-gradient(circle at 8% 12%,rgba(124,58,237,.16),transparent 27rem),
+        radial-gradient(circle at 86% 18%,rgba(6,182,212,.18),transparent 25rem),
+        radial-gradient(circle at 50% 100%,rgba(245,158,11,.10),transparent 31rem),
+        linear-gradient(135deg,#f8fbff 0%,#eef5ff 42%,#fbfdff 100%);
+      background-attachment:fixed;
+    }
+    #magicCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:-3;pointer-events:none;opacity:.7}
+    .top-progress{position:fixed;top:0;right:0;height:5px;width:0;z-index:1000;background:linear-gradient(90deg,var(--blue),var(--cyan),var(--violet));box-shadow:0 4px 18px rgba(36,87,214,.35)}
+    .layout{display:grid;grid-template-columns:310px minmax(0,1fr);min-height:100vh}
+    aside{position:sticky;top:0;height:100vh;overflow:auto;padding:22px 18px;background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.66));border-left:1px solid var(--line);backdrop-filter:blur(18px);box-shadow:18px 0 60px rgba(36,87,214,.08)}
+    .brand{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,rgba(255,255,255,.9),rgba(238,244,255,.7));border:1px solid rgba(203,216,255,.85);border-radius:24px;padding:16px;margin-bottom:18px;box-shadow:0 18px 38px rgba(28,49,90,.10)}
+    .logo{width:50px;height:50px;border-radius:18px;display:grid;place-items:center;color:#fff;font-weight:900;direction:ltr;background:conic-gradient(from 140deg,var(--blue),var(--cyan),var(--violet),var(--blue));animation:logoGlow 4s ease-in-out infinite}
+    @keyframes logoGlow{50%{box-shadow:0 0 0 10px rgba(6,182,212,.10),0 18px 44px rgba(124,58,237,.24)}}
+    .brand h1{font-size:1.03rem;line-height:1.25;margin:0}.brand p{margin:.2rem 0 0;color:var(--muted);font-size:.86rem}
+    nav a{display:flex;align-items:center;gap:8px;text-decoration:none;color:#31415d;padding:10px 12px;margin:4px 0;border-radius:15px;font-size:.94rem;position:relative;overflow:hidden;border:1px solid transparent;transition:.2s}
+    nav a:hover,nav a.active{background:var(--soft);color:var(--blue);font-weight:800;transform:translateX(-5px);border-color:rgba(36,87,214,.14)}
+    .side-actions{display:grid;gap:10px;margin-top:18px}
+    button{border:0;border-radius:16px;background:linear-gradient(135deg,var(--blue),#163ea6);color:#fff;padding:12px 16px;font-weight:850;cursor:pointer;font-family:inherit;box-shadow:0 10px 22px rgba(36,87,214,.22);position:relative;overflow:hidden}
+    button:hover{transform:translateY(-1px);filter:saturate(1.08)}
+    button.secondary{background:#fff;color:var(--blue);border:1px solid #cbd8ff;box-shadow:none} button.ghost{background:#f1f5ff;color:#1d387c;border:1px solid #d9e4ff;box-shadow:none}
+    main{padding:34px;max-width:1280px;width:100%;margin:0 auto}
+    .hero{min-height:560px;display:grid;align-content:center;color:#fff;border-radius:34px;padding:44px;margin-bottom:28px;position:relative;overflow:hidden;isolation:isolate;background:radial-gradient(circle at 16% 20%,rgba(255,255,255,.22),transparent 19rem),radial-gradient(circle at 85% 78%,rgba(255,255,255,.16),transparent 20rem),linear-gradient(135deg,#163ea6 0%,#2457d6 34%,#06a6c8 68%,#14b8a6 100%);border:1px solid rgba(255,255,255,.30);box-shadow:0 34px 80px rgba(19,47,118,.30),inset 0 1px 0 rgba(255,255,255,.28);animation:heroEntrance .8s cubic-bezier(.2,.8,.2,1) both}
+    .hero:before{content:"";position:absolute;inset:-80px auto auto -60px;width:360px;height:360px;border-radius:50%;background:conic-gradient(from 90deg,rgba(255,255,255,.20),transparent,rgba(255,255,255,.22));animation:slowSpin 18s linear infinite;z-index:-1}
+    @keyframes heroEntrance{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:none}} @keyframes slowSpin{to{transform:rotate(360deg)}}
+    .hero h2{margin:0;font-size:clamp(2.1rem,5vw,4.5rem);line-height:1.1;text-shadow:0 12px 38px rgba(0,0,0,.18)}.hero p{margin:16px 0 0;max-width:900px;font-size:clamp(1.1rem,1.8vw,1.35rem)}
+    .chips{margin-top:22px}.chip{direction:ltr;unicode-bidi:isolate;display:inline-flex;padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.22);margin:4px;font-weight:800;transition:.2s}.chip:hover{transform:translateY(-3px) scale(1.03);background:rgba(255,255,255,.25)}
+    .magic-stage{margin-top:32px;display:grid;grid-template-columns:minmax(280px,1.1fr) minmax(260px,.9fr);gap:20px;align-items:stretch;position:relative;z-index:2}
+    .magic-terminal{direction:ltr;text-align:left;border-radius:28px;overflow:hidden;background:rgba(5,12,30,.72);border:1px solid rgba(255,255,255,.20);box-shadow:0 24px 70px rgba(0,0,0,.28);backdrop-filter:blur(18px);transform:perspective(1000px) rotateY(-5deg) rotateX(2deg);animation:terminalFloat 6s ease-in-out infinite}
+    @keyframes terminalFloat{50%{transform:perspective(1000px) rotateY(-2deg) rotateX(4deg) translateY(-10px)}}
+    .magic-terminal-top{height:42px;display:flex;align-items:center;gap:8px;padding:0 16px;background:rgba(255,255,255,.08);border-bottom:1px solid rgba(255,255,255,.10)}.dot{width:12px;height:12px;border-radius:50%;display:inline-block}.red{background:#ff5f57}.yellow{background:#ffbd2e}.green{background:#28c840}
+    .magic-terminal pre{color:#dff7ff;font-size:clamp(.78rem,1.4vw,.98rem);white-space:pre-wrap;min-height:220px;background:linear-gradient(180deg,rgba(255,255,255,.03),transparent)}.comment{color:#7dd3fc}.key{color:#fcd34d}.str{color:#86efac}.type{color:#c4b5fd}
+    .orbit-card{position:relative;min-height:280px;border-radius:30px;border:1px solid rgba(255,255,255,.24);background:rgba(255,255,255,.13);backdrop-filter:blur(14px);overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.20),0 24px 60px rgba(0,0,0,.15)}
+    .orbit-card:before{content:"";position:absolute;inset:50% auto auto 50%;width:92px;height:92px;border-radius:50%;background:radial-gradient(circle,#fff 0 10%,rgba(255,255,255,.5) 11% 38%,transparent 39%);transform:translate(-50%,-50%);filter:drop-shadow(0 0 22px rgba(255,255,255,.75));animation:corePulse 2.2s ease-in-out infinite}.orbit-ring{position:absolute;inset:34px;border:1px dashed rgba(255,255,255,.36);border-radius:50%;animation:slowSpin 18s linear infinite}.orbit-ring.r2{inset:68px;animation-duration:12s;animation-direction:reverse}.orbit-ring.r3{inset:104px;animation-duration:9s}.orbit-pill{position:absolute;direction:ltr;unicode-bidi:isolate;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:900;padding:10px 12px;border-radius:999px;color:#fff;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.26);box-shadow:0 14px 34px rgba(0,0,0,.14)}.p1{top:28px;left:36px}.p2{top:72px;right:24px}.p3{bottom:48px;left:34px}.p4{bottom:28px;right:38px}@keyframes corePulse{50%{filter:drop-shadow(0 0 36px rgba(255,255,255,.95));transform:translate(-50%,-50%) scale(1.06)}}
+    .slide{background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,255,255,.80));border:1px solid rgba(255,255,255,.72);border-radius:var(--radius);padding:30px;margin:24px 0;box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.86);backdrop-filter:blur(18px);scroll-margin-top:24px;position:relative;overflow:hidden;transform:translateY(22px);opacity:0;transition:.7s}
+    .slide.visible,.presentation-mode .slide{opacity:1;transform:none}.slide:before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:linear-gradient(90deg,var(--blue),var(--cyan),var(--violet),var(--blue));background-size:260% 100%;animation:gradientMove 7s linear infinite}@keyframes gradientMove{to{background-position:260% 0}}
+    .slide-title{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:20px;padding-bottom:16px;position:relative}.slide-title:after{content:"";position:absolute;right:0;bottom:0;width:min(420px,55%);height:4px;border-radius:999px;background:linear-gradient(90deg,var(--blue),var(--cyan),var(--violet));opacity:.75}.slide h2{margin:0;font-size:clamp(1.55rem,2.8vw,2.55rem);line-height:1.25;background:linear-gradient(90deg,#14244d,#2457d6,#0891b2);-webkit-background-clip:text;background-clip:text;color:transparent}.slide-number{direction:ltr;background:linear-gradient(135deg,var(--blue),var(--violet));color:#fff;border-radius:16px;padding:8px 12px;font-weight:900;box-shadow:0 12px 28px rgba(36,87,214,.25)}
+    h3{font-size:1.35rem;margin:24px 0 8px;color:#1d315d} p{margin:0 0 12px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.card{background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(248,251,255,.88));border:1px solid rgba(207,224,255,.82);border-radius:22px;padding:18px;box-shadow:0 8px 22px rgba(28,49,90,.06);position:relative;overflow:hidden;transition:.24s}.card:hover,.example:hover,.exercise:hover{transform:translateY(-4px);box-shadow:0 18px 42px rgba(28,49,90,.13);border-color:#b8c9ff}.mini-title{font-weight:900;color:#213b78;margin-bottom:6px;font-size:1.05rem}.mini-title:before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:8px;background:linear-gradient(135deg,var(--blue),var(--cyan));box-shadow:0 0 0 5px rgba(36,87,214,.09)}
+    .callout{border-radius:22px;padding:18px 20px;border:1px solid var(--line);background:linear-gradient(135deg,#eef4ff,#f6fffe);margin:16px 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}.good{background:#ebfff4;border-color:#bdebd0}.warn{background:#fff4df;border-color:#f2d49c}.bad{background:#fff0f0;border-color:#f0c0c0}
+    .example{border:1px solid rgba(255,255,255,.72);border-radius:24px;overflow:hidden;margin:20px 0;background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(248,251,255,.92));box-shadow:0 22px 55px rgba(28,49,90,.16);transition:.24s}.example-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;background:linear-gradient(90deg,rgba(36,87,214,.12),rgba(6,182,212,.10),rgba(124,58,237,.10));border-bottom:1px solid #d6e0f3}.example-head strong{font-size:1.05rem;color:#1d315d}.example-body{display:grid;grid-template-columns:1.25fr .75fr;min-height:260px}.code-wrap{background:var(--code);color:#eef5ff;overflow:auto;direction:ltr;text-align:left}.code-wrap:before{content:"●  ●  ●";display:block;direction:ltr;text-align:left;letter-spacing:6px;color:#ffcc66;background:#0a1020;padding:8px 16px;border-bottom:1px solid rgba(255,255,255,.08);font-size:.72rem}pre{margin:0;white-space:pre;overflow:auto;padding:20px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.94rem;line-height:1.58;tab-size:4}code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.panel{padding:18px;border-right:1px solid var(--line);background:#fbfdff}.panel label{display:block;font-weight:800;color:#243b68;margin-bottom:6px}textarea{width:100%;min-height:120px;resize:vertical;border:1px solid #cdd8ec;border-radius:16px;padding:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;direction:ltr;text-align:left;background:#fff;color:#16223a;font-size:.94rem;line-height:1.5}.output{margin-top:12px;background:#0b1220;color:#e7f7ff;border-radius:16px;min-height:90px;padding:14px;direction:ltr;text-align:left;white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;border:1px solid #22314f}.output:after{content:"";display:inline-block;width:8px;height:1.1em;margin-left:4px;background:#8be9fd;vertical-align:-.18em;animation:cursorBlink .9s steps(2,start) infinite}@keyframes cursorBlink{50%{opacity:0}}.run-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}.hint{color:var(--muted);font-size:.94rem;margin-top:8px}
+    table{width:100%;border-collapse:separate;border-spacing:0;overflow:hidden;border-radius:18px;border:1px solid var(--line);background:#fff;margin:16px 0}th,td{padding:13px 14px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#edf3ff;color:#20396d;text-align:right}tr:last-child td{border-bottom:0}ul,ol{padding-right:1.35rem}li{margin:6px 0}.ltr{direction:ltr;unicode-bidi:isolate;text-align:left}.term,code.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block;text-align:left}code.ltr{white-space:nowrap;padding:1px 5px;border-radius:6px;background:rgba(36,87,214,.08)}pre,pre code,textarea,.output,.code-wrap{direction:ltr!important;text-align:left!important;unicode-bidi:embed}.code-line{direction:ltr!important;text-align:left!important;unicode-bidi:isolate!important;display:block}.he-word{direction:rtl!important;unicode-bidi:isolate!important;display:inline-block;margin:0 10px}
+    .flow-demo{margin:22px 0;background:linear-gradient(135deg,rgba(255,255,255,.96),rgba(239,248,255,.88));border:1px solid rgba(203,216,255,.9);border-radius:26px;padding:20px;box-shadow:0 12px 30px rgba(28,49,90,.07);position:relative;overflow:hidden}.flow-title{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.flow-title h3{margin:0}.flow-track{position:relative;display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:12px;align-items:center;direction:ltr;text-align:center;min-height:130px}.serializer-track{grid-template-columns:1fr auto 1fr auto 1fr auto 1fr}.flow-node{direction:rtl;background:#fff;border:1px solid #d7e2f7;border-radius:22px;padding:18px 12px;box-shadow:0 8px 22px rgba(28,49,90,.06);min-height:110px;display:grid;place-items:center;position:relative;overflow:hidden;transition:.25s}.flow-node:hover{transform:translateY(-5px) scale(1.02)}.flow-node .icon{font-size:2rem;line-height:1;margin-bottom:6px}.flow-node b{display:block;color:#1d315d}.flow-node code{direction:ltr;unicode-bidi:isolate;background:#eef4ff;border-radius:8px;padding:2px 5px;display:inline-block;margin-top:5px}.flow-arrow{width:62px;height:4px;border-radius:999px;background:linear-gradient(90deg,#b8c9ff,var(--cyan));position:relative}.flow-arrow:after{content:"";position:absolute;left:-1px;top:50%;transform:translateY(-50%) rotate(45deg);width:12px;height:12px;border-top:4px solid var(--cyan);border-right:4px solid var(--cyan)}.data-dot{position:absolute;top:50%;right:0;width:16px;height:16px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--cyan));box-shadow:0 0 0 8px rgba(36,87,214,.12);transform:translateY(-50%);opacity:0}.flow-track.replay .data-dot{animation:dataTravel 2.8s ease-in-out forwards}.flow-track.replay .flow-node{animation:nodeGlow 2.8s ease-in-out forwards}@keyframes dataTravel{0%{right:calc(100% - 13%);opacity:0;transform:translateY(-50%) scale(.7)}10%{opacity:1;transform:translateY(-50%) scale(1)}43%{right:50%;opacity:1}77%{right:13%;opacity:1}100%{right:13%;opacity:0;transform:translateY(-50%) scale(.7)}}@keyframes nodeGlow{20%{box-shadow:0 0 0 7px rgba(36,87,214,.10),0 16px 34px rgba(36,87,214,.13)}55%{box-shadow:0 0 0 7px rgba(0,167,165,.12),0 16px 34px rgba(0,167,165,.14)}85%{box-shadow:0 0 0 7px rgba(124,58,237,.10),0 16px 34px rgba(124,58,237,.12)}}
+    .exercise{background:linear-gradient(135deg,#fff 0%,#eef7ff 55%,#fff7ed 100%);border:2px solid #cfe0ff;border-radius:24px;padding:22px;margin:20px 0;box-shadow:0 24px 60px rgba(28,49,90,.13)}details{border:1px solid var(--line);background:#fff;border-radius:18px;padding:14px 16px;margin:12px 0}summary{cursor:pointer;font-weight:900;color:#1d387c}.footer{text-align:center;color:var(--muted);padding:28px 8px 18px}.mobile-menu{display:none;position:sticky;top:0;z-index:50;padding:10px;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}.present-bar{display:none;position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:999px;box-shadow:0 12px 34px rgba(0,0,0,.18);padding:8px;gap:8px;z-index:1000}.present-bar button{padding:10px 14px;border-radius:999px}.presentation-mode{overflow:hidden;background:#eef3ff}.presentation-mode aside,.presentation-mode .hero,.presentation-mode .mobile-menu,.presentation-mode .footer{display:none!important}.presentation-mode .layout{display:block}.presentation-mode main{max-width:none;padding:0;height:100vh}.presentation-mode .slide{display:none;min-height:100vh;margin:0;border-radius:0;box-shadow:none;border:0;padding:clamp(24px,4vw,54px);overflow:auto}.presentation-mode .slide.current{display:block;animation:presentationEnter .45s cubic-bezier(.2,.8,.2,1) both}.presentation-mode .present-bar{display:flex}@keyframes presentationEnter{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
+    .spark{position:fixed;pointer-events:none;width:8px;height:8px;border-radius:50%;background:radial-gradient(circle,#fff,#7dd3fc 60%,transparent 70%);box-shadow:0 0 16px #7dd3fc;z-index:3000;animation:sparkPop .72s ease-out forwards}@keyframes sparkPop{to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.2)}}
+    @media(max-width:1000px){.layout{display:block}aside{display:none}.mobile-menu{display:block}main{padding:18px}.hero{min-height:auto;padding:30px 22px;border-radius:24px}.magic-stage,.grid,.grid-3,.example-body{grid-template-columns:1fr}.magic-terminal{transform:none}.orbit-card{min-height:240px}.panel{border-right:0;border-top:1px solid var(--line)}pre{font-size:.84rem}.slide{padding:22px;border-radius:22px}.flow-track,.serializer-track{grid-template-columns:1fr;direction:rtl}.flow-arrow{width:4px;height:42px;margin:auto;background:linear-gradient(180deg,#b8c9ff,var(--cyan))}.flow-arrow:after{left:50%;top:auto;bottom:-3px;transform:translateX(-50%) rotate(135deg)}.data-dot{display:none}}
+    @media print{aside,.mobile-menu,.side-actions,.present-bar,.example-head button,.run-row,#magicCanvas,.magic-stage{display:none!important}body{background:#fff}.layout{display:block}main{max-width:none;padding:0}.slide,.hero{box-shadow:none;border:1px solid #ddd;break-inside:avoid;margin:12px 0}.example-body{grid-template-columns:1fr}pre{white-space:pre-wrap}}
+    @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.001ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition:none!important}}
+  
+    /* ===================== V9 PREMIUM VISUAL DESIGN ===================== */
+    :root{
+      --deep:#0f172a;
+      --glass:rgba(255,255,255,.72);
+      --neon-blue:#38bdf8;
+      --neon-purple:#a78bfa;
+      --neon-green:#34d399;
+      --sun:#fbbf24;
+    }
+    body::before{
+      content:"";
+      position:fixed;
+      inset:0;
+      z-index:-4;
+      background-image:
+        linear-gradient(rgba(36,87,214,.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(36,87,214,.055) 1px, transparent 1px);
+      background-size:46px 46px;
+      mask-image:radial-gradient(circle at 50% 20%, black 0 40%, transparent 78%);
+      pointer-events:none;
+    }
+    .premium-ribbon{
+      display:inline-flex;
+      align-items:center;
+      gap:10px;
+      width:max-content;
+      padding:9px 14px;
+      border-radius:999px;
+      background:rgba(255,255,255,.18);
+      border:1px solid rgba(255,255,255,.32);
+      color:#fff;
+      font-weight:900;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 16px 40px rgba(0,0,0,.12);
+      backdrop-filter:blur(12px);
+      margin-bottom:16px;
+    }
+    .premium-ribbon .spark-dot{
+      width:12px;height:12px;border-radius:50%;
+      background:var(--sun);
+      box-shadow:0 0 0 7px rgba(251,191,36,.18),0 0 24px rgba(251,191,36,.9);
+      animation:ribbonPulse 1.8s ease-in-out infinite;
+    }
+    @keyframes ribbonPulse{50%{transform:scale(1.25);box-shadow:0 0 0 12px rgba(251,191,36,.08),0 0 36px rgba(251,191,36,.95)}}
+    .visual-showcase{
+      margin-top:30px;
+      display:grid;
+      grid-template-columns:repeat(4,minmax(150px,1fr));
+      gap:16px;
+      position:relative;
+      z-index:3;
+    }
+    .visual-card{
+      min-height:154px;
+      border-radius:28px;
+      padding:16px;
+      background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.10));
+      border:1px solid rgba(255,255,255,.28);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 24px 60px rgba(0,0,0,.14);
+      backdrop-filter:blur(16px);
+      display:grid;
+      align-content:space-between;
+      overflow:hidden;
+      position:relative;
+      transition:transform .28s ease, background .28s ease;
+    }
+    .visual-card:hover{transform:translateY(-8px) rotate(-1deg);background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.13))}
+    .visual-card::after{
+      content:"";
+      position:absolute;
+      left:-40px;bottom:-44px;
+      width:130px;height:130px;border-radius:50%;
+      background:rgba(255,255,255,.12);
+    }
+    .visual-card b{font-size:1.08rem;position:relative;z-index:2}
+    .visual-card span{direction:ltr;unicode-bidi:isolate;font-family:ui-monospace,Menlo,Consolas,monospace;opacity:.95;position:relative;z-index:2}
+    .big-icon{
+      width:64px;height:64px;border-radius:24px;
+      display:grid;place-items:center;
+      font-size:2rem;
+      background:rgba(255,255,255,.20);
+      border:1px solid rgba(255,255,255,.25);
+      box-shadow:0 16px 38px rgba(0,0,0,.12);
+      animation:iconFloat 4.2s ease-in-out infinite;
+    }
+    .visual-card:nth-child(2) .big-icon{animation-delay:.35s}.visual-card:nth-child(3) .big-icon{animation-delay:.7s}.visual-card:nth-child(4) .big-icon{animation-delay:1.05s}
+    @keyframes iconFloat{50%{transform:translateY(-8px) rotate(4deg)}}
+    .slide-visual{
+      margin:18px 0 22px;
+      display:grid;
+      grid-template-columns:220px 1fr;
+      gap:18px;
+      align-items:stretch;
+    }
+    .illustration-panel{
+      min-height:170px;
+      border-radius:28px;
+      background:
+        radial-gradient(circle at 20% 20%,rgba(255,255,255,.72),transparent 34%),
+        linear-gradient(135deg,rgba(36,87,214,.15),rgba(6,182,212,.13),rgba(124,58,237,.12));
+      border:1px solid rgba(203,216,255,.95);
+      box-shadow:0 18px 46px rgba(28,49,90,.12),inset 0 1px 0 rgba(255,255,255,.78);
+      display:grid;
+      place-items:center;
+      position:relative;
+      overflow:hidden;
+    }
+    .illustration-panel::before{
+      content:"";
+      position:absolute;
+      inset:16px;
+      border:2px dashed rgba(36,87,214,.20);
+      border-radius:22px;
+      animation:dashFloat 5s linear infinite;
+    }
+    @keyframes dashFloat{to{transform:rotate(1turn)}}
+    .illustration-panel svg{width:142px;height:142px;filter:drop-shadow(0 18px 24px rgba(36,87,214,.18));animation:svgFloat 4.6s ease-in-out infinite;position:relative;z-index:2}
+    @keyframes svgFloat{50%{transform:translateY(-9px) scale(1.04)}}
+    .visual-points{
+      display:grid;
+      grid-template-columns:repeat(3,minmax(0,1fr));
+      gap:12px;
+    }
+    .visual-point{
+      border-radius:22px;
+      padding:16px;
+      background:rgba(255,255,255,.86);
+      border:1px solid rgba(203,216,255,.86);
+      box-shadow:0 12px 28px rgba(28,49,90,.08);
+      position:relative;
+      overflow:hidden;
+    }
+    .visual-point::after{
+      content:"";
+      position:absolute;
+      left:-26px;bottom:-34px;
+      width:86px;height:86px;border-radius:50%;
+      background:linear-gradient(135deg,rgba(36,87,214,.09),rgba(6,182,212,.10));
+    }
+    .visual-point .num{
+      direction:ltr;
+      width:34px;height:34px;border-radius:13px;
+      display:grid;place-items:center;
+      color:#fff;font-weight:950;
+      background:linear-gradient(135deg,var(--blue),var(--violet));
+      margin-bottom:8px;
+      box-shadow:0 10px 22px rgba(36,87,214,.24);
+    }
+    .visual-point b{color:#18336f}
+    .topic-badges{
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px;
+      margin:14px 0 6px;
+    }
+    .topic-badge{
+      direction:ltr;
+      unicode-bidi:isolate;
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:8px 12px;
+      border-radius:999px;
+      font-family:ui-monospace,Menlo,Consolas,monospace;
+      font-weight:900;
+      background:linear-gradient(135deg,#ffffff,#eef7ff);
+      border:1px solid #d7e5ff;
+      color:#173a8a;
+      box-shadow:0 8px 20px rgba(28,49,90,.07);
+    }
+    .topic-badge::before{content:"✦";color:var(--cyan)}
+    .example-head strong::before{
+      content:"▶";
+      display:inline-grid;
+      place-items:center;
+      width:30px;height:30px;
+      border-radius:12px;
+      margin-left:8px;
+      color:white;
+      background:linear-gradient(135deg,var(--blue),var(--cyan));
+      box-shadow:0 10px 20px rgba(36,87,214,.20);
+    }
+    table{box-shadow:0 18px 42px rgba(28,49,90,.08)}
+    th{background:linear-gradient(135deg,#eaf2ff,#eefcff)!important}
+    tr:hover td{background:#f8fbff}
+    .card, .callout, .example, table, .exercise{backdrop-filter:blur(10px)}
+    .mini-gallery{
+      display:grid;
+      grid-template-columns:repeat(3,minmax(0,1fr));
+      gap:14px;
+      margin:18px 0;
+    }
+    .mini-gallery .shot{
+      min-height:130px;
+      border-radius:24px;
+      padding:16px;
+      color:white;
+      background:linear-gradient(135deg,#2457d6,#06b6d4);
+      box-shadow:0 20px 50px rgba(36,87,214,.18);
+      position:relative;
+      overflow:hidden;
+      display:grid;
+      align-content:end;
+    }
+    .mini-gallery .shot:nth-child(2){background:linear-gradient(135deg,#7c3aed,#ec4899)}
+    .mini-gallery .shot:nth-child(3){background:linear-gradient(135deg,#0f766e,#14b8a6)}
+    .mini-gallery .shot::before{
+      content:attr(data-icon);
+      position:absolute;
+      top:12px;left:16px;
+      font-size:3.2rem;
+      opacity:.35;
+      filter:drop-shadow(0 10px 20px rgba(0,0,0,.18));
+    }
+    .mini-gallery .shot b{font-size:1.06rem;position:relative;z-index:2}
+    .mini-gallery .shot span{direction:ltr;unicode-bidi:isolate;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86rem;opacity:.92;position:relative;z-index:2}
+    @media(max-width:1000px){
+      .visual-showcase{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .slide-visual{grid-template-columns:1fr}
+      .visual-points{grid-template-columns:1fr}
+      .mini-gallery{grid-template-columns:1fr}
+    }
+
+    /* ===================== V10 PRESENTATION CLEANUP ===================== */
+    body.presentation-mode{
+      overflow-y:auto!important;
+      overflow-x:hidden!important;
+      background:#eef3ff!important;
+    }
+    body.presentation-mode main{
+      height:auto!important;
+      min-height:100vh!important;
+      overflow:visible!important;
+    }
+    body.presentation-mode .slide{
+      height:auto!important;
+      min-height:100vh!important;
+      overflow:visible!important;
+      padding-bottom:150px!important;
+    }
+    body.presentation-mode .slide.current{
+      display:block!important;
+    }
+    body.presentation-mode .example-body{
+      grid-template-columns:1fr!important;
+      max-height:none!important;
+    }
+    body.presentation-mode .panel{
+      border-right:0!important;
+      border-top:1px solid var(--line)!important;
+    }
+    body.presentation-mode pre{
+      white-space:pre-wrap!important;
+    }
+    body.presentation-mode .code-wrap,
+    body.presentation-mode .output{
+      max-height:none!important;
+    }
+    body.presentation-mode .present-bar{
+      bottom:18px!important;
+      z-index:9999!important;
+    }
+    #s21 .example .code-wrap{
+      display:none!important;
+    }
+    #s21 .example-body{
+      grid-template-columns:1fr!important;
+      min-height:auto!important;
+    }
+    #s21 .panel{
+      border-right:0!important;
+      border-top:0!important;
+    }
+    #s21 .output{
+      min-height:360px;
+    }
+    body.presentation-mode #s21 .output{
+      min-height:520px;
+    }
+
+    /* ===================== V11 WORLD-CLASS POLISH ===================== */
+    :root{
+      --premium-shadow:0 30px 90px rgba(15,23,42,.16);
+      --premium-border:rgba(255,255,255,.78);
+      --title-gradient:linear-gradient(90deg,#0f172a 0%,#2457d6 45%,#06b6d4 100%);
+    }
+    body{
+      letter-spacing:-.01em;
+    }
+    main{
+      max-width:1380px;
+    }
+    .hero{
+      position:relative;
+      min-height:620px;
+      border-radius:42px;
+    }
+    .hero::after{
+      background:
+        radial-gradient(circle at 30% 30%,rgba(255,255,255,.32),transparent 32%),
+        radial-gradient(circle at 72% 64%,rgba(255,255,255,.22),transparent 28%);
+      filter:blur(.2px);
+    }
+    .hero h2{
+      max-width:980px;
+      font-weight:950;
+      letter-spacing:-.055em;
+    }
+    .hero p{
+      max-width:980px;
+      line-height:1.85;
+    }
+    .slide{
+      border-radius:34px;
+      padding:38px;
+      box-shadow:var(--premium-shadow),inset 0 1px 0 rgba(255,255,255,.92);
+      border:1px solid var(--premium-border);
+    }
+    .slide::before{
+      height:7px;
+    }
+    .slide::after{
+      width:330px!important;
+      height:330px!important;
+      opacity:.9;
+    }
+    .slide-title{
+      margin-bottom:24px;
+      padding-bottom:18px;
+    }
+    .slide-title h2{
+      font-weight:950;
+      letter-spacing:-.035em;
+      background:var(--title-gradient);
+      -webkit-background-clip:text;
+      background-clip:text;
+      color:transparent;
+    }
+    .slide-number{
+      min-width:62px;
+      height:46px;
+      display:grid;
+      place-items:center;
+      border-radius:18px;
+      font-size:1rem;
+      position:relative;
+      overflow:hidden;
+    }
+    .slide-number::after{
+      content:"";
+      position:absolute;
+      inset:-30% -60%;
+      background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);
+      transform:rotate(25deg) translateX(-120%);
+      animation:numberShine 4.4s ease-in-out infinite;
+    }
+    @keyframes numberShine{60%{transform:rotate(25deg) translateX(-120%)}100%{transform:rotate(25deg) translateX(120%)}}
+    .card,.visual-point,.example,.exercise,.callout,table{
+      border-radius:28px;
+    }
+    .card{
+      padding:22px;
+      border:1px solid rgba(205,221,255,.92);
+      box-shadow:0 18px 44px rgba(28,49,90,.10);
+    }
+    .mini-title{
+      font-size:1.12rem;
+      color:#102a66;
+    }
+    .example{
+      border-radius:30px;
+      overflow:hidden;
+    }
+    .example-head{
+      padding:16px 20px;
+    }
+    .example-head strong{
+      font-size:1.13rem;
+    }
+    .code-wrap{
+      background:
+        radial-gradient(circle at top left,rgba(56,189,248,.10),transparent 28rem),
+        #07111f;
+    }
+    pre{
+      font-size:1rem;
+      line-height:1.72;
+    }
+    .output{
+      background:
+        linear-gradient(180deg,rgba(56,189,248,.06),transparent),
+        #07111f;
+      border-radius:20px;
+      font-size:.98rem;
+      line-height:1.75;
+    }
+    button{
+      transition:transform .22s ease, box-shadow .22s ease, filter .22s ease;
+    }
+    button:hover{
+      box-shadow:0 16px 34px rgba(36,87,214,.28);
+    }
+    .flow-demo{
+      border-radius:32px;
+      box-shadow:0 24px 64px rgba(28,49,90,.12);
+    }
+    .flow-node{
+      border-radius:28px;
+      box-shadow:0 18px 44px rgba(28,49,90,.10);
+    }
+    .illustration-panel{
+      border-radius:34px;
+      min-height:210px;
+      background:
+        radial-gradient(circle at 18% 18%,rgba(255,255,255,.92),transparent 28%),
+        radial-gradient(circle at 78% 82%,rgba(167,139,250,.18),transparent 34%),
+        linear-gradient(135deg,rgba(36,87,214,.18),rgba(6,182,212,.15),rgba(124,58,237,.14));
+    }
+    .illustration-panel::after{
+      content:"";
+      position:absolute;
+      width:80px;height:80px;
+      border-radius:50%;
+      right:18px;bottom:18px;
+      background:radial-gradient(circle,rgba(255,255,255,.85),rgba(255,255,255,.1));
+      opacity:.55;
+    }
+    .visual-point{
+      padding:18px;
+      transition:transform .24s ease, box-shadow .24s ease;
+    }
+    .visual-point:hover{
+      transform:translateY(-5px);
+      box-shadow:0 20px 48px rgba(28,49,90,.13);
+    }
+    .topic-badge{
+      padding:10px 14px;
+      border-radius:18px;
+    }
+    table{
+      overflow:hidden;
+      font-size:1.02rem;
+    }
+    th{
+      font-weight:950;
+    }
+    td,th{
+      padding:16px 18px;
+    }
+    .exercise{
+      padding:26px;
+      border:1px solid rgba(203,216,255,.95);
+      position:relative;
+      overflow:hidden;
+    }
+    .exercise::after{
+      content:"";
+      position:absolute;
+      inset:auto -90px -120px auto;
+      width:260px;height:260px;
+      border-radius:50%;
+      background:radial-gradient(circle,rgba(245,158,11,.13),transparent 70%);
+      pointer-events:none;
+    }
+    .present-bar{
+      padding:10px;
+      border:1px solid rgba(203,216,255,.95);
+      backdrop-filter:blur(18px);
+      box-shadow:0 22px 60px rgba(15,23,42,.22);
+    }
+    .present-bar button{
+      min-width:88px;
+    }
+    body.presentation-mode .slide{
+      padding-top:clamp(32px,5vw,70px)!important;
+      padding-inline:clamp(28px,6vw,92px)!important;
+      background:
+        radial-gradient(circle at 85% 10%,rgba(56,189,248,.12),transparent 24rem),
+        radial-gradient(circle at 8% 90%,rgba(167,139,250,.12),transparent 26rem),
+        linear-gradient(180deg,rgba(255,255,255,.96),rgba(250,253,255,.92))!important;
+    }
+    body.presentation-mode .slide-title{
+      position:sticky;
+      top:0;
+      z-index:20;
+      padding-top:12px;
+      background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.88));
+      backdrop-filter:blur(12px);
+      border-radius:0 0 24px 24px;
+    }
+    body.presentation-mode .example,
+    body.presentation-mode .exercise,
+    body.presentation-mode .flow-demo{
+      max-width:1180px;
+      margin-inline:auto;
+    }
+    @media(max-width:1000px){
+      .slide{padding:24px;border-radius:26px}
+      pre{font-size:.88rem}
+      .hero{border-radius:28px;min-height:auto}
+      .present-bar button{min-width:auto}
+    }
+
+    /* Fix: keep current presentation slide clearly on top */
+    body.presentation-mode .slide{position:relative!important;z-index:1!important;}
+    body.presentation-mode .slide.current{position:relative!important;z-index:50!important;}
+
+    /* ===================== V12 PRESENTATION MODE HARD FIX ===================== */
+    body.presentation-mode main > .slide:not(.current){
+      display:none!important;
+      visibility:hidden!important;
+      height:0!important;
+      min-height:0!important;
+      max-height:0!important;
+      overflow:hidden!important;
+      padding:0!important;
+      margin:0!important;
+      opacity:0!important;
+      pointer-events:none!important;
+    }
+    body.presentation-mode main > .slide.current{
+      display:block!important;
+      visibility:visible!important;
+      height:auto!important;
+      min-height:100vh!important;
+      max-height:none!important;
+      opacity:1!important;
+      pointer-events:auto!important;
+      overflow:visible!important;
+    }
+    body.presentation-mode .slide-title{
+      display:flex!important;
+      align-items:center!important;
+      justify-content:space-between!important;
+      gap:18px!important;
+      overflow:visible!important;
+      z-index:100!important;
+    }
+    body.presentation-mode .slide-number{
+      display:grid!important;
+      visibility:visible!important;
+      opacity:1!important;
+      flex:0 0 auto!important;
+      min-width:72px!important;
+      color:#fff!important;
+      background:linear-gradient(135deg,#2457d6,#7c3aed)!important;
+      position:relative!important;
+      z-index:120!important;
+      box-shadow:0 12px 28px rgba(36,87,214,.28)!important;
+    }
+    body.presentation-mode .slide-title h2{
+      min-width:0!important;
+      padding-left:12px!important;
+    }
+
+    /* ===================== V13 PRESENTATION ISOLATION FIX ===================== */
+    body.presentation-mode{
+      height:100vh!important;
+      max-height:100vh!important;
+      overflow:hidden!important;
+    }
+    body.presentation-mode .layout,
+    body.presentation-mode main{
+      height:100vh!important;
+      max-height:100vh!important;
+      min-height:100vh!important;
+      overflow:hidden!important;
+    }
+    body.presentation-mode main > .slide{
+      position:fixed!important;
+      inset:0!important;
+      width:100vw!important;
+      height:100vh!important;
+      min-height:100vh!important;
+      max-height:100vh!important;
+      margin:0!important;
+      border-radius:0!important;
+      border:0!important;
+      box-shadow:none!important;
+      overflow-y:auto!important;
+      overflow-x:hidden!important;
+      transform:none!important;
+      padding:clamp(28px,5vw,72px)!important;
+      padding-bottom:150px!important;
+    }
+    body.presentation-mode main > .slide:not(.current){
+      display:none!important;
+      visibility:hidden!important;
+      opacity:0!important;
+      pointer-events:none!important;
+      z-index:-1!important;
+    }
+    body.presentation-mode main > .slide.current{
+      display:block!important;
+      visibility:visible!important;
+      opacity:1!important;
+      pointer-events:auto!important;
+      z-index:100!important;
+    }
+    body.presentation-mode .slide-title{
+      position:sticky!important;
+      top:0!important;
+      z-index:500!important;
+      margin-top:0!important;
+      padding:14px 0 18px!important;
+      background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.88))!important;
+      backdrop-filter:blur(14px)!important;
+    }
+    body.presentation-mode .slide-number{
+      display:grid!important;
+      visibility:visible!important;
+      opacity:1!important;
+      z-index:700!important;
+    }
+
+    /* ===================== V14 PRESENTATION SCROLL FIX ===================== */
+    body.presentation-mode main > .slide.current{
+      overflow-y:scroll!important;
+      overflow-x:hidden!important;
+      overscroll-behavior:contain!important;
+      -webkit-overflow-scrolling:touch!important;
+      scrollbar-width:thin;
+      scrollbar-color:#2457d6 #eaf2ff;
+      padding-bottom:260px!important;
+    }
+    body.presentation-mode main > .slide.current::-webkit-scrollbar{width:12px}
+    body.presentation-mode main > .slide.current::-webkit-scrollbar-track{background:#eaf2ff}
+    body.presentation-mode main > .slide.current::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#2457d6,#7c3aed);border-radius:999px;border:3px solid #eaf2ff}
+    body.presentation-mode .present-bar{
+      bottom:22px!important;
+      opacity:.94;
+    }
+    body.presentation-mode .example{
+      margin-bottom:42px!important;
+    }
+    body.presentation-mode .output{
+      margin-bottom:120px!important;
+    }
+    body.presentation-mode textarea{
+      min-height:95px!important;
+    }
+    body.presentation-mode pre{
+      font-size:.92rem!important;
+      line-height:1.58!important;
+    }
+
+    /* Ensure hidden slides never take space */
+    .slide[hidden]{display:none!important;}
+    body.presentation-mode .slide[hidden]{display:none!important;}
+
+    /* ===================== FINAL STABLE PRESENTATION CSS ===================== */
+    body.presentation-mode{
+      overflow:hidden!important;
+      height:100vh!important;
+      max-height:100vh!important;
+    }
+    body.presentation-mode aside,
+    body.presentation-mode .hero,
+    body.presentation-mode .mobile-menu,
+    body.presentation-mode .footer{
+      display:none!important;
+    }
+    body.presentation-mode main{
+      position:fixed!important;
+      inset:0!important;
+      width:100vw!important;
+      height:100vh!important;
+      max-width:none!important;
+      overflow:hidden!important;
+      padding:0!important;
+      margin:0!important;
+      z-index:5000!important;
+    }
+    body.presentation-mode main > .slide:not(.current){
+      display:none!important;
+      visibility:hidden!important;
+      opacity:0!important;
+      pointer-events:none!important;
+      height:0!important;
+      min-height:0!important;
+      max-height:0!important;
+      overflow:hidden!important;
+    }
+    body.presentation-mode main > .slide.current{
+      display:block!important;
+      position:fixed!important;
+      inset:0!important;
+      width:100vw!important;
+      height:100vh!important;
+      min-height:100vh!important;
+      max-height:100vh!important;
+      overflow-y:auto!important;
+      overflow-x:hidden!important;
+      margin:0!important;
+      border:0!important;
+      border-radius:0!important;
+      box-shadow:none!important;
+      padding:56px 84px 190px!important;
+      opacity:1!important;
+      visibility:visible!important;
+      pointer-events:auto!important;
+      transform:none!important;
+      z-index:5100!important;
+      background:linear-gradient(180deg,#ffffff,#f8fbff)!important;
+    }
+    body.presentation-mode main > .slide.current .slide-title{
+      position:sticky!important;
+      top:0!important;
+      z-index:5200!important;
+      background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.90))!important;
+      backdrop-filter:blur(14px)!important;
+      padding:12px 0 18px!important;
+      margin-bottom:24px!important;
+      border-radius:0 0 24px 24px!important;
+    }
+    body.presentation-mode .slide-number{
+      display:grid!important;
+      visibility:visible!important;
+      opacity:1!important;
+      z-index:5300!important;
+    }
+    body.presentation-mode .present-bar{
+      display:flex!important;
+      z-index:9000!important;
+    }
+    @media(max-width:1000px){
+      body.presentation-mode main > .slide.current{padding:28px 22px 170px!important;}
+    }
+
+    /* ===================== V15 REAL PRESENTATION OVERLAY ===================== */
+    body.overlay-presentation-active{
+      overflow:hidden!important;
+    }
+    body.overlay-presentation-active .present-bar{
+      display:none!important;
+    }
+    #presentationOverlay{
+      position:fixed;
+      inset:0;
+      width:100vw;
+      height:100vh;
+      z-index:999999;
+      background:
+        radial-gradient(circle at 85% 12%,rgba(56,189,248,.14),transparent 26rem),
+        radial-gradient(circle at 8% 90%,rgba(167,139,250,.14),transparent 28rem),
+        linear-gradient(180deg,#ffffff,#f8fbff);
+      display:none;
+      direction:rtl;
+      color:#172033;
+      font-family:system-ui,-apple-system,"Segoe UI",Arial,"Noto Sans Hebrew",sans-serif;
+    }
+    #presentationOverlay.active{display:block;}
+    #presentationOverlay .overlay-slide{
+      height:100vh;
+      width:100vw;
+      overflow-y:auto;
+      overflow-x:hidden;
+      padding:56px 84px 190px;
+      box-sizing:border-box;
+      scroll-behavior:smooth;
+    }
+    #presentationOverlay .overlay-slide .slide{
+      display:block!important;
+      position:static!important;
+      width:auto!important;
+      height:auto!important;
+      min-height:auto!important;
+      max-height:none!important;
+      margin:0!important;
+      padding:0!important;
+      overflow:visible!important;
+      border:0!important;
+      box-shadow:none!important;
+      background:transparent!important;
+      opacity:1!important;
+      visibility:visible!important;
+      transform:none!important;
+    }
+    #presentationOverlay .slide-title{
+      position:sticky!important;
+      top:0!important;
+      z-index:20!important;
+      background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.90))!important;
+      backdrop-filter:blur(14px)!important;
+      padding:14px 0 18px!important;
+      margin-bottom:24px!important;
+      border-radius:0 0 24px 24px!important;
+      display:flex!important;
+      align-items:center!important;
+      justify-content:space-between!important;
+      gap:18px!important;
+    }
+    #presentationOverlay .slide-number{
+      display:grid!important;
+      place-items:center!important;
+      min-width:72px!important;
+      height:46px!important;
+      color:#fff!important;
+      background:linear-gradient(135deg,#2457d6,#7c3aed)!important;
+      border-radius:18px!important;
+      box-shadow:0 12px 28px rgba(36,87,214,.28)!important;
+      opacity:1!important;
+      visibility:visible!important;
+    }
+    #presentationOverlay .example-body{
+      grid-template-columns:1fr!important;
+    }
+    #presentationOverlay .panel{
+      border-right:0!important;
+      border-top:1px solid var(--line)!important;
+    }
+    #presentationOverlay pre{
+      white-space:pre-wrap!important;
+      font-size:.92rem!important;
+      line-height:1.58!important;
+    }
+    #presentationOverlay .code-wrap,
+    #presentationOverlay .output{
+      max-height:none!important;
+    }
+    #presentationOverlay textarea{
+      min-height:95px!important;
+    }
+    #presentationOverlay .overlay-controls{
+      position:fixed;
+      left:50%;
+      bottom:22px;
+      transform:translateX(-50%);
+      z-index:50;
+      display:flex;
+      gap:8px;
+      background:rgba(255,255,255,.92);
+      border:1px solid rgba(203,216,255,.95);
+      border-radius:999px;
+      padding:10px;
+      box-shadow:0 22px 60px rgba(15,23,42,.22);
+      backdrop-filter:blur(18px);
+    }
+    #presentationOverlay .overlay-controls button{
+      min-width:88px;
+      border-radius:999px;
+    }
+    #presentationOverlay .overlay-counter{
+      position:fixed;
+      right:24px;
+      bottom:30px;
+      z-index:51;
+      direction:ltr;
+      font-weight:900;
+      color:#1d387c;
+      background:rgba(255,255,255,.92);
+      border:1px solid #d8e4ff;
+      border-radius:999px;
+      padding:10px 14px;
+      box-shadow:0 14px 34px rgba(28,49,90,.12);
+    }
+    @media(max-width:1000px){
+      #presentationOverlay .overlay-slide{padding:28px 22px 170px;}
+      #presentationOverlay .overlay-controls button{min-width:auto;}
+    }
+</style>
+</head>
+<body>
+<canvas id="magicCanvas" aria-hidden="true"></canvas><div class="top-progress" id="topProgress"></div>
+<div class="mobile-menu"><button class="secondary" onclick="toggleMobileNav()">☰ תוכן השיעור</button><button onclick="startPresentation()">מצב מצגת</button></div>
+<div class="layout"><aside id="sidebar"><div class="brand"><div class="logo">IO</div><div><h1>Java מתקדם<br>קבצים ו־Serialization</h1><p>שיעור עם דוגמאות והרצות</p></div></div><nav id="nav"></nav><div class="side-actions"><button onclick="startPresentation()">מצב מצגת</button><button class="secondary" onclick="window.print()">הדפסה / PDF</button><button class="ghost" onclick="burstCenter()">✨ אפקט פתיחה</button></div></aside>
+<main>
+<section class="hero"><div class="premium-ribbon"><span class="spark-dot"></span> שיעור אינטראקטיבי עם הדמיות והרצות</div><h2>עבודה עם קבצים ב־Java</h2><p>קריאה וכתיבה של קבצי טקסט, פירוק שורות לנתונים, כתיבה מסודרת, קבצים בינאריים, ושמירת אובייקטים שלמים בעזרת Serialization.</p><div class="chips"><span class="chip">FileReader</span><span class="chip">BufferedReader</span><span class="chip">Scanner</span><span class="chip">FileWriter</span><span class="chip">PrintWriter</span><span class="chip">FileInputStream</span><span class="chip">Serializable</span></div><div class="magic-stage"><div class="magic-terminal"><div class="magic-terminal-top"><span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span></div><pre><code><span class="comment">// Java File I/O</span>
+<span class="type">try</span> (BufferedReader br = <span class="key">new</span> BufferedReader(
+        <span class="key">new</span> FileReader(<span class="str">"students.txt"</span>))) {
+    String line = br.readLine();
+    System.out.println(line);
+}
+
+<span class="comment">// Serialization</span>
+ObjectOutputStream out = <span class="key">new</span> ObjectOutputStream(
+        <span class="key">new</span> FileOutputStream(<span class="str">"student.ser"</span>));
+out.writeObject(student);</code></pre></div><div class="orbit-card"><div class="orbit-ring"></div><div class="orbit-ring r2"></div><div class="orbit-ring r3"></div><span class="orbit-pill p1">.txt</span><span class="orbit-pill p2">.ser</span><span class="orbit-pill p3">byte[]</span><span class="orbit-pill p4">Object</span></div></div><div class="visual-showcase"><div class="visual-card"><div class="big-icon">📄</div><b>קובצי טקסט</b><span>students.txt</span></div><div class="visual-card"><div class="big-icon">⚙️</div><b>זרמי קלט/פלט</b><span>Input / Output</span></div><div class="visual-card"><div class="big-icon">🧩</div><b>פירוק נתונים</b><span>StringTokenizer</span></div><div class="visual-card"><div class="big-icon">📦</div><b>שמירת אובייקטים</b><span>Serialization</span></div></div></section>
+
+<section class="slide" id="s1" data-title="למה לעבוד עם קבצים?"><div class="slide-title"><h2>למה בכלל לעבוד עם קבצים?</h2><span class="slide-number">01</span></div><p>משתנים ומערכים קיימים רק בזמן שהתוכנית רצה. ברגע שסוגרים את התוכנית, המידע שנשמר בזיכרון נעלם. קובץ מאפשר לשמור מידע גם אחרי שהתוכנית הסתיימה, ואז לפתוח את התוכנית מחדש ולהמשיך לעבוד עם אותו מידע.</p><div class="slide-visual"><div class="illustration-panel"><svg viewBox="0 0 160 160" role="img" aria-label="File storage illustration"><defs><linearGradient id="gFile" x1="0" x2="1"><stop stop-color="#2457d6"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs><rect x="35" y="24" width="78" height="104" rx="16" fill="url(#gFile)"/><path d="M91 24v28h22" fill="#dff7ff" opacity=".75"/><rect x="52" y="70" width="58" height="8" rx="4" fill="white" opacity=".85"/><rect x="52" y="88" width="44" height="8" rx="4" fill="white" opacity=".65"/><circle cx="116" cy="112" r="23" fill="#34d399"/><path d="M105 112l8 8 16-18" stroke="white" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="visual-points"><div class="visual-point"><div class="num">1</div><b>זיכרון</b><p>הנתונים זמניים בזמן הרצת התוכנית.</p></div><div class="visual-point"><div class="num">2</div><b>שמירה</b><p>כתיבה לקובץ שומרת את הנתונים בדיסק.</p></div><div class="visual-point"><div class="num">3</div><b>טעינה</b><p>בהרצה הבאה קוראים את הנתונים בחזרה.</p></div></div></div><div class="grid"><div class="card"><div class="mini-title">זיכרון זמני</div><p>משתנה רגיל נשמר בזיכרון רק בזמן שהתוכנית רצה.</p><div class="callout code-line"><code class="ltr">int count = 5;</code></div><p>אם התוכנית נסגרת, הערך לא נשמר אוטומטית.</p></div><div class="card"><div class="mini-title">שמירה קבועה</div><p>קובץ נשמר בדיסק, ולכן אפשר לפתוח אותו שוב בהרצה הבאה.</p><div class="callout code-line"><code class="ltr">students.txt</code><span class="he-word">או</span><code class="ltr">students.ser</code></div></div></div><div class="flow-demo"><div class="flow-title"><h3>זרימת מידע: מהתוכנית אל הקובץ ובחזרה</h3><button onclick="animateFlow('memoryFlow')">הפעל אנימציה</button></div><div class="flow-track replay" id="memoryFlow"><div class="flow-node"><div><div class="icon">🧠</div><b>זיכרון התוכנית</b><code>int count = 5;</code></div></div><div class="flow-arrow"></div><div class="flow-node"><div><div class="icon">💾</div><b>קובץ בדיסק</b><code>students.txt</code></div></div><div class="flow-arrow"></div><div class="flow-node"><div><div class="icon">🔁</div><b>הרצה חדשה</b><code>read()</code></div></div><span class="data-dot"></span></div></div><div class="callout good"><strong>דוגמה:</strong> מערכת ניהול סטודנטים צריכה לזכור את הרשימה גם אחרי שסוגרים את התוכנה. לכן הרשימה חייבת להישמר בקובץ או במסד נתונים.</div></section>
+
+<section class="slide" id="s2" data-title="סוגי קבצים"><div class="slide-title">
+          <h2>סוגי קבצים: טקסט מול בינארי</h2>
+          <span class="slide-number">02</span>
+        </div><div class="mini-gallery"><div class="shot" data-icon="📄"><b>קובץ טקסט</b><span>.txt / .csv</span></div><div class="shot" data-icon="🖼️"><b>קובץ בינארי</b><span>.png / .mp3 / .dat</span></div><div class="shot" data-icon="📦"><b>קובץ אובייקטים</b><span>.ser</span></div></div><table><thead><tr><th>סוג קובץ</th><th>מה נשמר בפנים</th><th>דוגמאות</th><th>מחלקות נפוצות</th></tr></thead><tbody><tr><td>קובץ טקסט</td><td>תווים שאפשר לקרוא בעורך טקסט רגיל</td><td class="ltr">students.txt, log.txt, data.csv</td><td class="ltr">FileReader, BufferedReader, Scanner, FileWriter, PrintWriter</td></tr><tr><td>קובץ בינארי</td><td>בתים גולמיים, לא בהכרח קריאים לאדם</td><td class="ltr">image.png, audio.mp3, backup.dat</td><td class="ltr">FileInputStream, FileOutputStream</td></tr><tr><td>קובץ אובייקטים</td><td>מצב של אובייקטים שנשמר כזרם בינארי</td><td class="ltr">students.ser</td><td class="ltr">ObjectInputStream, ObjectOutputStream, Serializable</td></tr></tbody></table><div class="callout warn">קובץ עם סיומת <code class="ltr">.ser</code> אינו קובץ טקסט רגיל. קוראים אותו דרך Java בעזרת <code class="ltr">ObjectInputStream</code>.</div></section>
+
+<section class="slide" id="s3" data-title="מושגים בסיסיים"><div class="slide-title">
+          <h2>מושגים בסיסיים בעבודה עם קבצים</h2>
+          <span class="slide-number">03</span>
+        </div><div class="topic-badges"><span class="topic-badge">Path</span><span class="topic-badge">Input</span><span class="topic-badge">Output</span><span class="topic-badge">Stream</span><span class="topic-badge">Buffer</span><span class="topic-badge">Close</span></div><div class="grid-3"><div class="card"><div class="mini-title ltr">Path</div><p>המיקום של הקובץ במחשב. לדוגמה: <code class="ltr">data/students.txt</code>.</p></div><div class="card"><div class="mini-title ltr">Input</div><p>פעולה של קריאה מקובץ אל תוך התוכנית.</p></div><div class="card"><div class="mini-title ltr">Output</div><p>פעולה של כתיבה מהתוכנית אל תוך קובץ.</p></div><div class="card"><div class="mini-title ltr">Stream</div><p>זרם נתונים. קוראים או כותבים מידע בהדרגה.</p></div><div class="card"><div class="mini-title ltr">Buffer</div><p>אזור זמני בזיכרון שמשפר ביצועים ומקטין פניות חוזרות לדיסק.</p></div><div class="card"><div class="mini-title ltr">Close</div><p>סגירת הקובץ בסוף העבודה כדי לשחרר משאבים ולוודא שהמידע נכתב.</p></div></div></section>
+
+<section class="slide" id="s4" data-title="קריאה עם FileReader"><div class="slide-title">
+          <h2>קריאה מקובץ עם FileReader</h2>
+          <span class="slide-number">04</span>
+        </div><div class="slide-visual"><div class="illustration-panel"><svg viewBox="0 0 160 160"><defs><linearGradient id="gRead" x1="0" x2="1"><stop stop-color="#06b6d4"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs><rect x="22" y="44" width="72" height="82" rx="14" fill="#eaf2ff" stroke="#2457d6" stroke-width="4"/><path d="M44 72h36M44 90h30M44 108h22" stroke="#2457d6" stroke-width="7" stroke-linecap="round"/><circle cx="108" cy="72" r="22" fill="url(#gRead)"/><path d="M101 72h37" stroke="#0f172a" stroke-width="8" stroke-linecap="round"/><path d="M126 58l14 14-14 14" stroke="#0f172a" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="visual-points"><div class="visual-point"><div class="num">A</div><b>פתיחת קובץ</b><p><code class="ltr">new FileReader</code></p></div><div class="visual-point"><div class="num">B</div><b>קריאת תווים</b><p><code class="ltr">reader.read()</code></p></div><div class="visual-point"><div class="num">C</div><b>סגירה בטוחה</b><p><code class="ltr">try-with-resources</code></p></div></div></div><p><code class="ltr">FileReader</code> קורא תווים מקובץ טקסט. הוא מתאים כאשר רוצים לקרוא תו אחרי תו. בפועל, ברוב המקרים נעטוף אותו בתוך <code class="ltr">BufferedReader</code> כדי לקרוא שורות בצורה נוחה.</p><div class="example"><div class="example-head"><strong>דוגמה: קריאת תווים מקובץ</strong><button onclick="runDemo('fileReader')">הרץ דוגמה</button></div><div class="example-body"><div class="code-wrap"><pre><code>import java.io.FileReader;
+import java.io.IOException;
+
+public class ReadCharactersExample {
+    public static void main(String[] args) {
+        try (FileReader reader = new FileReader("message.txt")) {
+            int ch;
+            while ((ch = reader.read()) != -1) {
+                System.out.print((char) ch);
+            }
+        } catch (IOException e) {
+            System.out.println("Error reading file: " + e.getMessage());
+        }
+    }
+}</code></pre></div><div class="panel"><label>message.txt</label><textarea id="fileReaderInput">Hello Java
+File I/O is important</textarea><div class="run-row"><button onclick="runDemo('fileReader')">הצג פלט</button><button class="ghost" onclick="resetInput('fileReaderInput','Hello Java\nFile I/O is important')">איפוס</button></div><div id="fileReaderOutput" class="output">לחץ "הצג פלט"</div><div class="hint">הקוד קורא כל תו ומדפיס אותו למסך.</div></div></div></div><div class="callout warn">אם הקובץ לא קיים, תיזרק חריגה. לכן חובה לטפל ב־<code class="ltr">IOException</code>.</div></section>
+
+<section class="slide" id="s5" data-title="קריאה עם BufferedReader"><div class="slide-title"><h2>קריאה יעילה עם BufferedReader</h2><span class="slide-number">05</span></div><p><code class="ltr">BufferedReader</code> מוסיף שכבת Buffer מעל הקריאה מהקובץ. היתרון המרכזי שלו הוא המתודה <code class="ltr">readLine()</code>, שמחזירה בכל פעם שורה אחת.</p><div class="example"><div class="example-head"><strong>דוגמה: קריאה שורה אחר שורה</strong><button onclick="runDemo('bufferedReader')">הרץ דוגמה</button></div><div class="example-body"><div class="code-wrap"><pre><code>import java.io.BufferedReader;
+import java.io.FileReader;
+import java.io.IOException;
+
+public class ReadLinesExample {
+    public static void main(String[] args) {
+        try (BufferedReader br =
+                 new BufferedReader(new FileReader("students.txt"))) {
+            String line;
+            int lineNumber = 1;
+            line = br.readLine();
+            while (line != null) {
+                System.out.println(lineNumber + ": " + line);
+                lineNumber++;
+                line = br.readLine();
+            }
+        } catch (IOException e) {
+            System.out.println("Error: " + e.getMessage());
+        }
+    }
+}</code></pre></div><div class="panel"><label>students.txt</label><textarea id="bufferedReaderInput">Ali
+Dana
+Maya
+Yousef</textarea><div class="run-row"><button onclick="runDemo('bufferedReader')">הצג פלט</button><button class="ghost" onclick="resetInput('bufferedReaderInput','Ali\nDana\nMaya\nYousef')">איפוס</button></div><div id="bufferedReaderOutput" class="output">לחץ "הצג פלט"</div></div></div></div><details><summary>למה BufferedReader יעיל?</summary><p>במקום לקרוא תו אחד בכל פעם ישירות ממערכת הקבצים, הוא קורא כמות מידע לתוך Buffer. לאחר מכן התוכנית לוקחת את הנתונים מה־Buffer, פעולה שהיא בדרך כלל מהירה יותר.</p></details></section>
+
+<section class="slide" id="s6" data-title="קריאה עם Scanner"><div class="slide-title"><h2>קריאה עם Scanner</h2><span class="slide-number">06</span></div><p><code class="ltr">Scanner</code> מתאים כאשר רוצים לקרוא נתונים לפי סוג: <code class="ltr">int</code>, <code class="ltr">double</code>, <code class="ltr">String</code> ועוד.</p><div class="example"><div class="example-head"><strong>דוגמה: חישוב סכום מספרים מתוך קובץ</strong><button onclick="runDemo('scannerSum')">הרץ דוגמה</button></div><div class="example-body"><div class="code-wrap"><pre><code>import java.io.File;
+import java.io.FileNotFoundException;
+import java.util.Scanner;
+
+public class SumNumbersFromFile {
+    public static void main(String[] args) {
+        int sum = 0;
+        try (Scanner scanner = new Scanner(new File("numbers.txt"))) {
+            while (scanner.hasNextInt()) {
+                int num = scanner.nextInt();
+                sum += num;
+            }
+            System.out.println("Sum = " + sum);
+        } catch (FileNotFoundException e) {
+            System.out.println("File not found");
+        }
+    }
+}</code></pre></div><div class="panel"><label>numbers.txt</label><textarea id="scannerSumInput">10 20 5
+7 8</textarea><div class="run-row"><button onclick="runDemo('scannerSum')">חשב סכום</button><button class="ghost" onclick="resetInput('scannerSumInput','10 20 5\n7 8')">איפוס</button></div><div id="scannerSumOutput" class="output">לחץ "חשב סכום"</div><div class="hint">שנה את המספרים וראה איך הפלט משתנה.</div></div></div></div><div class="callout bad">טעות נפוצה: להשתמש ב־<code class="ltr">nextInt()</code> בלי לבדוק קודם <code class="ltr">hasNextInt()</code>.</div></section>
+
+<section class="slide" id="s7" data-title="השוואה בין כלי קריאה"><div class="slide-title"><h2>השוואה בין FileReader, BufferedReader ו־Scanner</h2><span class="slide-number">07</span></div><table><thead><tr><th>כלי</th><th>מתאים במיוחד ל...</th><th>יתרון</th><th>חיסרון</th></tr></thead><tbody><tr><td class="ltr">FileReader</td><td>קריאת תווים</td><td>פשוט ובסיסי</td><td>לא נוח לקריאת שורות</td></tr><tr><td class="ltr">BufferedReader</td><td>קריאת שורות מטקסט</td><td>יעיל ונוח עם <code class="ltr">readLine()</code></td><td>לא מנתח לבד מספרים</td></tr><tr><td class="ltr">Scanner</td><td>קריאת מילים, מספרים וטיפוסים</td><td>נוח מאוד לניתוח קלט</td><td>פחות יעיל בקבצים גדולים מאוד</td></tr></tbody></table><div class="callout good">כלל אצבע: אם צריך לקרוא שורות — <code class="ltr">BufferedReader</code>. אם צריך לקרוא מספרים או מילים לפי טיפוס — <code class="ltr">Scanner</code>.</div></section>
+
+<section class="slide" id="s8" data-title="StringTokenizer"><div class="slide-title">
+          <h2>פירוק שורה עם StringTokenizer</h2>
+          <span class="slide-number">08</span>
+        </div><div class="slide-visual"><div class="illustration-panel"><svg viewBox="0 0 160 160"><defs><linearGradient id="gTok" x1="0" x2="1"><stop stop-color="#7c3aed"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs><rect x="18" y="38" width="124" height="38" rx="18" fill="url(#gTok)"/><text x="80" y="62" text-anchor="middle" fill="white" font-size="15" font-family="monospace">101,Ali,92.5</text><path d="M80 80v22" stroke="#2457d6" stroke-width="6" stroke-linecap="round"/><rect x="15" y="106" width="38" height="30" rx="12" fill="#dff7ff" stroke="#06b6d4" stroke-width="3"/><rect x="61" y="106" width="38" height="30" rx="12" fill="#eef2ff" stroke="#7c3aed" stroke-width="3"/><rect x="107" y="106" width="38" height="30" rx="12" fill="#fff7ed" stroke="#f59e0b" stroke-width="3"/></svg></div><div class="visual-points"><div class="visual-point"><div class="num">1</div><b>שורה אחת</b><p>כל הרשומה מגיעה כמחרוזת אחת.</p></div><div class="visual-point"><div class="num">2</div><b>מפריד</b><p>בוחרים מפריד, למשל פסיק.</p></div><div class="visual-point"><div class="num">3</div><b>שדות</b><p>כל חלק הופך לנתון נפרד.</p></div></div></div><p>לפעמים כל שורה בקובץ מייצגת רשומה שלמה. לדוגמה: <code class="ltr">101,Ali,92.5,Computer Science</code>. כדי להפוך את השורה לשדות נפרדים משתמשים במפריד כמו פסיק.</p><div class="example"><div class="example-head"><strong>דוגמה: פירוק שורת סטודנט</strong><button onclick="runDemo('tokenizer')">הרץ דוגמה</button></div><div class="example-body"><div class="code-wrap"><pre><code>import java.util.StringTokenizer;
+
+public class StudentTokenizerExample {
+    public static void main(String[] args) {
+        String line = "101,Ali,92.5,Computer Science";
+        StringTokenizer st = new StringTokenizer(line, ",");
+        int id = Integer.parseInt(st.nextToken());
+        String name = st.nextToken();
+        double grade = Double.parseDouble(st.nextToken());
+        String department = st.nextToken();
+        System.out.println("ID: " + id);
+        System.out.println("Name: " + name);
+        System.out.println("Grade: " + grade);
+        System.out.println("Department: " + department);
+    }
+}</code></pre></div><div class="panel"><label>שורת קלט</label><textarea id="tokenizerInput">101,Ali,92.5,Computer Science</textarea><div class="run-row"><button onclick="runDemo('tokenizer')">פרק שורה</button><button class="ghost" onclick="resetInput('tokenizerInput','101,Ali,92.5,Computer Science')">איפוס</button></div><div id="tokenizerOutput" class="output">לחץ "פרק שורה"</div></div></div></div><details><summary>StringTokenizer או split?</summary><p><code class="ltr">split(",")</code> מחזיר מערך מחרוזות. <code class="ltr">StringTokenizer</code> מחזיר אסימונים אחד אחרי השני.</p></details></section>
+
+<section class="slide" id="s9" data-title="כתיבה עם FileWriter"><div class="slide-title"><h2>כתיבה לקובץ עם FileWriter</h2><span class="slide-number">09</span></div><p><code class="ltr">FileWriter</code> כותב תווים לקובץ טקסט. אם יוצרים אותו כך: <code class="ltr">new FileWriter("file.txt")</code>, הקובץ יידרס. אם רוצים להוסיף לסוף הקובץ משתמשים בפרמטר <code class="ltr">true</code>.</p><div class="example"><div class="example-head"><strong>דוגמה: כתיבה לקובץ טקסט</strong><button onclick="runDemo('fileWriter')">הרץ דוגמה</button></div><div class="example-body"><div class="code-wrap"><pre><code>import java.io.FileWriter;
+import java.io.IOException;
+
+public class WriteTextExample {
+    public static void main(String[] args) {
+        try (FileWriter writer = new FileWriter("output.txt")) {
+            writer.write("First line\n");
+            writer.write("Second line\n");
+            writer.write("Java FileWriter example\n");
+            System.out.println("Data was written successfully");
+        } catch (IOException e) {
+            System.out.println("Error writing file: " + e.getMessage());
+        }
+    }
+}</code></pre></div><div class="panel"><label>תוכן שייכתב אל output.txt</label><textarea id="fileWriterInput">First line
+Second line
+Java FileWriter example</textarea><div class="run-row"><button onclick="runDemo('fileWriter')">כתוב לקובץ</button><button class="ghost" onclick="resetInput('fileWriterInput','First line\nSecond line\nJava FileWriter example')">איפוס</button></div><div id="fileWriterOutput" class="output">לחץ "כתוב לקובץ"</div></div></div></div><div class="callout warn">כדי להוסיף לסוף קובץ קיים: <code class="ltr">new FileWriter("output.txt", true)</code></div></section>
+
+<section class="slide" id="s10" data-title="BufferedWriter ו־PrintWriter"><div class="slide-title"><h2>BufferedWriter ו־PrintWriter</h2><span class="slide-number">10</span></div><div class="grid"><div class="card"><div class="mini-title ltr">BufferedWriter</div><p>מתאים לכתיבה יעילה של טקסט, במיוחד כשכותבים הרבה שורות.</p><pre><code>BufferedWriter bw = new BufferedWriter(
+    new FileWriter("out.txt"));
+bw.write("Hello");
+bw.newLine();</code></pre></div><div class="card"><div class="mini-title ltr">PrintWriter</div><p>נוח מאוד להדפסה לקובץ עם <code class="ltr">print</code>, <code class="ltr">println</code> ו־<code class="ltr">printf</code>.</p><pre><code>PrintWriter pw = new PrintWriter("out.txt");
+pw.println("Hello");
+pw.printf("Grade: %.2f", 95.5);</code></pre></div></div><div class="example"><div class="example-head"><strong>דוגמה: יצירת דוח ציונים</strong><button onclick="runDemo('printWriter')">הרץ דוגמה</button></div><div class="example-body"><div class="code-wrap"><pre><code>import java.io.PrintWriter;
+import java.io.IOException;
+
+public class ReportExample {
+    public static void main(String[] args) {
+        try (PrintWriter pw = new PrintWriter("report.txt")) {
+            pw.println("Student Report");
+            pw.println("--------------");
+            pw.printf("%s: %.2f%n", "Ali", 94.5);
+            pw.printf("%s: %.2f%n", "Dana", 88.0);
+        } catch (IOException e) {
+            System.out.println("Error");
+        }
+    }
+}</code></pre></div><div class="panel"><label>שמות וציונים</label><textarea id="printWriterInput">Ali,94.5
+Dana,88
+Maya,97.25</textarea><div class="run-row"><button onclick="runDemo('printWriter')">צור דוח</button></div><div id="printWriterOutput" class="output">לחץ "צור דוח"</div></div></div></div></section>
+
+<section class="slide" id="s11" data-title="Formatter"><div class="slide-title"><h2>Formatter</h2><span class="slide-number">11</span></div><p><code class="ltr">Formatter</code> מתאים כאשר רוצים לבנות טקסט מעוצב עם מספרים, עמודות, ספרות אחרי הנקודה או מבנה קבוע.</p><div class="example"><div class="example-head"><strong>דוגמה: טבלת ציונים מיושרת</strong><button onclick="runDemo('formatter')">הרץ דוגמה</button></div><div class="example-body"><div class="code-wrap"><pre><code>import java.util.Formatter;
+
+public class FormatterExample {
+    public static void main(String[] args) {
+        Formatter f = new Formatter();
+        f.format("%-10s %8s%n", "Name", "Grade");
+        f.format("%-10s %8.2f%n", "Ali", 94.5);
+        f.format("%-10s %8.2f%n", "Dana", 88.0);
+        System.out.println(f.toString());
+        f.close();
+    }
+}</code></pre></div><div class="panel"><label>דוגמת פלט</label><textarea id="formatterInput">Ali,94.5
+Dana,88
+Maya,97.25</textarea><div class="run-row"><button onclick="runDemo('formatter')">הצג טבלה</button></div><div id="formatterOutput" class="output">לחץ "הצג טבלה"</div></div></div></div></section>
+
+<section class="slide" id="s12" data-title="try-with-resources"><div class="slide-title"><h2>סגירת קבצים ו־try-with-resources</h2><span class="slide-number">12</span></div><p>כאשר עובדים עם קבצים, חשוב לסגור את הקובץ בסוף העבודה. הדרך המומלצת היא <code class="ltr">try-with-resources</code>, שסוגר את המשאב אוטומטית גם אם מתרחשת חריגה.</p><div class="grid"><div class="card"><div class="mini-title">פחות מומלץ</div><pre><code>FileWriter writer = null;
+try {
+    writer = new FileWriter("out.txt");
+    writer.write("Hello");
+} finally {
+    if (writer != null) {
+        writer.close();
+    }
+}</code></pre></div><div class="card"><div class="mini-title">מומלץ</div><pre><code>try (FileWriter writer = new FileWriter("out.txt")) {
+    writer.write("Hello");
+} catch (IOException e) {
+    System.out.println("Error");
+}</code></pre></div></div><div class="callout good">היתרון: הקוד קצר יותר, בטוח יותר, ופחות קל לשכוח לסגור את הקובץ.</div></section>
+
+
+
+<section class="slide" id="s13a" data-title="FileOutputStream">
+  <div class="slide-title"><h2>כתיבת bytes לקובץ עם FileOutputStream</h2><span class="slide-number">13A</span></div>
+  <p><code class="ltr">FileOutputStream</code> משמש לכתיבה של נתונים בינאריים לקובץ. בניגוד ל־<code class="ltr">FileWriter</code>, שעובד עם תווים וטקסט, כאן כותבים <strong>bytes</strong>. לכן הוא מתאים לקבצים כמו תמונות, קבצי קול, קבצי וידאו, או קבצים בינאריים אחרים.</p>
+  <div class="slide-visual"><div class="illustration-panel"><svg viewBox="0 0 160 160"><defs><linearGradient id="gOut" x1="0" x2="1"><stop stop-color="#2457d6"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs><rect x="18" y="48" width="52" height="64" rx="14" fill="#dff7ff" stroke="#2457d6" stroke-width="4"/><text x="44" y="85" text-anchor="middle" fill="#172033" font-size="15" font-family="monospace">byte[]</text><path d="M78 80h40" stroke="#2457d6" stroke-width="8" stroke-linecap="round"/><path d="M106 64l18 16-18 16" stroke="#2457d6" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="112" y="36" width="34" height="88" rx="12" fill="url(#gOut)"/><text x="129" y="84" text-anchor="middle" fill="white" font-size="13" font-family="monospace">.dat</text></svg></div><div class="visual-points"><div class="visual-point"><div class="num">1</div><b>פותחים זרם</b><p>יוצרים <code class="ltr">FileOutputStream</code> לקובץ היעד.</p></div><div class="visual-point"><div class="num">2</div><b>כותבים bytes</b><p>משתמשים ב־<code class="ltr">write()</code>.</p></div><div class="visual-point"><div class="num">3</div><b>סוגרים אוטומטית</b><p>משתמשים ב־<code class="ltr">try-with-resources</code>.</p></div></div></div>
+  <div class="example"><div class="example-head"><strong>דוגמה: כתיבת מערך bytes לקובץ</strong><button onclick="runDemo('fileOutputStream')">הרץ דוגמה</button></div><div class="example-body"><div class="code-wrap"><pre><code>import java.io.FileOutputStream;
+import java.io.IOException;
+
+public class WriteBinaryExample {
+    public static void main(String[] args) {
+        byte[] data = {65, 66, 67, 68};
+
+        try (FileOutputStream out = new FileOutputStream("letters.dat")) {
+            out.write(data);
+            System.out.println("Binary data was written successfully");
+        } catch (IOException e) {
+            System.out.println("Error writing binary file");
+        }
+    }
+}</code></pre></div><div class="panel"><label>bytes לכתיבה</label><textarea id="fileOutputStreamInput">65 66 67 68</textarea><div class="run-row"><button onclick="runDemo('fileOutputStream')">כתוב bytes</button><button class="ghost" onclick="resetInput('fileOutputStreamInput','65 66 67 68')">איפוס</button></div><div id="fileOutputStreamOutput" class="output">לחץ "כתוב bytes"</div><div class="hint">המספרים 65, 66, 67, 68 מייצגים את התווים A, B, C, D לפי ASCII.</div></div></div></div>
+  <div class="callout warn"><strong>חשוב:</strong> אל תשתמשו ב־<code class="ltr">FileOutputStream</code> כדי לכתוב טקסט רגיל אם המטרה היא קובץ קריא לאדם. לטקסט עדיף להשתמש ב־<code class="ltr">FileWriter</code> או <code class="ltr">PrintWriter</code>.</div>
+</section>
+
+<section class="slide" id="s13b" data-title="FileInputStream">
+  <div class="slide-title"><h2>קריאת bytes מקובץ עם FileInputStream</h2><span class="slide-number">13B</span></div>
+  <p><code class="ltr">FileInputStream</code> משמש לקריאת נתונים בינאריים מתוך קובץ. הוא קורא את הקובץ כ־bytes, ולכן מתאים כאשר התוכן אינו טקסט רגיל או כאשר רוצים לעבוד ברמת byte.</p>
+  <div class="slide-visual"><div class="illustration-panel"><svg viewBox="0 0 160 160"><defs><linearGradient id="gIn" x1="0" x2="1"><stop stop-color="#14b8a6"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs><rect x="18" y="36" width="36" height="88" rx="12" fill="url(#gIn)"/><text x="36" y="84" text-anchor="middle" fill="white" font-size="13" font-family="monospace">.dat</text><path d="M62 80h40" stroke="#14b8a6" stroke-width="8" stroke-linecap="round"/><path d="M90 64l18 16-18 16" stroke="#14b8a6" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="108" y="48" width="42" height="64" rx="14" fill="#eef2ff" stroke="#7c3aed" stroke-width="4"/><text x="129" y="85" text-anchor="middle" fill="#172033" font-size="15" font-family="monospace">byte</text></svg></div><div class="visual-points"><div class="visual-point"><div class="num">1</div><b>פותחים קובץ</b><p>יוצרים <code class="ltr">FileInputStream</code>.</p></div><div class="visual-point"><div class="num">2</div><b>קוראים byte</b><p>כל קריאה מחזירה מספר בין 0 ל־255, או <code class="ltr">-1</code> בסוף הקובץ.</p></div><div class="visual-point"><div class="num">3</div><b>מעבדים</b><p>אפשר להדפיס, להעתיק או לשמור את ה־bytes.</p></div></div></div>
+  <div class="example"><div class="example-head"><strong>דוגמה: קריאת bytes מקובץ</strong><button onclick="runDemo('fileInputStream')">הרץ דוגמה</button></div><div class="example-body"><div class="code-wrap"><pre><code>import java.io.FileInputStream;
+import java.io.IOException;
+
+public class ReadBinaryExample {
+    public static void main(String[] args) {
+        try (FileInputStream in = new FileInputStream("letters.dat")) {
+            int b;
+
+            while ((b = in.read()) != -1) {
+                System.out.println("Byte: " + b);
+            }
+        } catch (IOException e) {
+            System.out.println("Error reading binary file");
+        }
+    }
+}</code></pre></div><div class="panel"><label>bytes בקובץ</label><textarea id="fileInputStreamInput">65 66 67 68</textarea><div class="run-row"><button onclick="runDemo('fileInputStream')">קרא bytes</button><button class="ghost" onclick="resetInput('fileInputStreamInput','65 66 67 68')">איפוס</button></div><div id="fileInputStreamOutput" class="output">לחץ "קרא bytes"</div><div class="hint">בסוף הקובץ <code class="ltr">read()</code> מחזירה <code class="ltr">-1</code>, ולכן הלולאה נעצרת.</div></div></div></div>
+  <div class="callout good"><strong>זכירה מהירה:</strong> <code class="ltr">InputStream</code> קורא לתוך התוכנית, ו־<code class="ltr">OutputStream</code> כותב מתוך התוכנית אל הקובץ.</div>
+</section>
+
+<section class="slide" id="s14" data-title="Serialization"><div class="slide-title"><h2>Serialization</h2><span class="slide-number">14</span></div><div class="slide-visual"><div class="illustration-panel"><svg viewBox="0 0 160 160"><defs><linearGradient id="gSer" x1="0" x2="1"><stop stop-color="#f59e0b"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs><circle cx="48" cy="58" r="24" fill="#dff7ff" stroke="#06b6d4" stroke-width="4"/><path d="M28 118c7-25 34-25 41 0" fill="#dff7ff" stroke="#06b6d4" stroke-width="4"/><path d="M78 82h38" stroke="#2457d6" stroke-width="7" stroke-linecap="round"/><path d="M104 68l16 14-16 14" stroke="#2457d6" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="108" y="42" width="36" height="82" rx="12" fill="url(#gSer)"/><text x="126" y="89" text-anchor="middle" fill="white" font-size="14" font-family="monospace">.ser</text></svg></div><div class="visual-points"><div class="visual-point"><div class="num">1</div><b>Object</b><p>אובייקט חי בזיכרון.</p></div><div class="visual-point"><div class="num">2</div><b>Stream</b><p>האובייקט הופך לזרם נתונים.</p></div><div class="visual-point"><div class="num">3</div><b>File</b><p>הנתונים נשמרים בקובץ.</p></div></div></div><p>Serialization הוא תהליך שבו מצב של אובייקט מומר לזרם נתונים, כך שאפשר לשמור אותו בקובץ ולהחזיר אותו מאוחר יותר כאובייקט.</p><div class="flow-demo"><div class="flow-title"><h3>אובייקט → זרם → קובץ → קריאה חזרה</h3><button onclick="animateFlow('serFlow')">הפעל אנימציה</button></div><div class="flow-track serializer-track replay" id="serFlow"><div class="flow-node"><div><div class="icon">👤</div><b>אובייקט</b><code>Student</code></div></div><div class="flow-arrow"></div><div class="flow-node"><div><div class="icon">🌊</div><b>ObjectOutputStream</b><code>writeObject</code></div></div><div class="flow-arrow"></div><div class="flow-node"><div><div class="icon">📦</div><b>קובץ</b><code>students.ser</code></div></div><div class="flow-arrow"></div><div class="flow-node"><div><div class="icon">🔓</div><b>ObjectInputStream</b><code>readObject</code></div></div><span class="data-dot"></span></div></div><div class="callout warn">כדי שאובייקט יוכל להישמר בצורה כזו, המחלקה שלו צריכה לממש את הממשק <code class="ltr">Serializable</code>. זהו ממשק סימון שמודיע ל־Java שניתן לבצע Serialization לאובייקטים של המחלקה.</div></section>
+
+<section class="slide" id="s15" data-title="ממשק Serializable"><div class="slide-title"><h2>ממשק Serializable</h2><span class="slide-number">15</span></div><div class="callout good"><strong>חשוב:</strong> <code class="ltr">Serializable</code> הוא <strong>ממשק</strong> ב־Java, לא מחלקה. המחלקה <code class="ltr">Student</code> היא המחלקה שמממשת את הממשק כדי שאובייקטים שלה יוכלו להישמר לקובץ.</div><div class="example"><div class="example-head"><strong>דוגמה: מחלקת Student</strong><button onclick="runDemo('studentObj')">הצג אובייקט</button></div><div class="example-body"><div class="code-wrap"><pre><code>import java.io.Serializable;
+
+public class Student implements Serializable {
+    private int studentID;
+    private String name;
+    private double grade;
+    private String department;
+
+    public Student(int studentID, String name,
+                   double grade, String department) {
+        this.studentID = studentID;
+        this.name = name;
+        this.grade = grade;
+        this.department = department;
+    }
+
+    public String toString() {
+        return studentID + " - " + name +
+               " - " + grade + " - " + department;
+    }
+}</code></pre></div><div class="panel"><label>פרטי סטודנט</label><textarea id="studentObjInput">101,Ali,92.5,Computer Science</textarea><div class="run-row"><button onclick="runDemo('studentObj')">צור אובייקט</button></div><div id="studentObjOutput" class="output">לחץ "צור אובייקט"</div></div></div></div></section>
+
+<section class="slide" id="s16" data-title="כתיבת אובייקט לקובץ"><div class="slide-title"><h2>כתיבת אובייקט לקובץ</h2><span class="slide-number">16</span></div><p>כדי לשמור אובייקט לקובץ משתמשים ב־<code class="ltr">ObjectOutputStream</code>. המתודה המרכזית היא <code class="ltr">writeObject</code>.</p><pre class="code-wrap"><code>try (ObjectOutputStream out = new ObjectOutputStream(
+        new FileOutputStream("students.ser"))) {
+    out.writeObject(student);
+}</code></pre><div class="callout good">לא חייבים לפרק ידנית את כל השדות למחרוזת. Java שומרת את מצב האובייקט כזרם בינארי.</div></section>
+
+$1
+
+<section class="slide" id="s17a" data-title="serialVersionUID">
+  <div class="slide-title"><h2>מה זה serialVersionUID?</h2><span class="slide-number">17A</span></div>
+  <p>
+    כאשר שומרים אובייקט לקובץ בעזרת <code class="ltr">Serialization</code>, Java לא שומרת רק את הערכים של השדות.
+    היא שומרת גם מידע על מבנה המחלקה: שם המחלקה, השדות שלה, והגרסה של המחלקה בזמן השמירה.
+  </p>
+  <div class="callout warn">
+    אם שמרנו אובייקט לקובץ, ואחר כך שינינו את המחלקה בצורה משמעותית, ייתכן ש־Java לא תצליח לקרוא את האובייקט הישן מהקובץ.
+  </div>
+  <div class="slide-visual"><div class="illustration-panel"><svg viewBox="0 0 160 160"><defs><linearGradient id="gUID" x1="0" x2="1"><stop stop-color="#2457d6"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs><rect x="22" y="34" width="48" height="90" rx="14" fill="#dff7ff" stroke="#2457d6" stroke-width="4"/><text x="46" y="82" text-anchor="middle" font-size="14" font-family="monospace" fill="#172033">V1</text><path d="M78 80h28" stroke="#2457d6" stroke-width="7" stroke-linecap="round"/><path d="M96 66l16 14-16 14" stroke="#2457d6" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="108" y="34" width="32" height="90" rx="12" fill="url(#gUID)"/><text x="124" y="82" text-anchor="middle" font-size="13" font-family="monospace" fill="white">.ser</text></svg></div><div class="visual-points"><div class="visual-point"><div class="num">1</div><b>שומרים</b><p>נשמר אובייקט לפי מבנה המחלקה הנוכחי.</p></div><div class="visual-point"><div class="num">2</div><b>משנים מחלקה</b><p>מוסיפים, מוחקים או משנים שדות.</p></div><div class="visual-point"><div class="num">3</div><b>קוראים חזרה</b><p>אם הגרסאות לא מתאימות, הקריאה עלולה להיכשל.</p></div></div></div>
+
+  <div class="example">
+    <div class="example-head"><strong>מצב 1: המחלקה בזמן השמירה</strong></div>
+    <div class="example-body"><div class="code-wrap"><pre><code>import java.io.Serializable;
+
+public class Student implements Serializable {
+    private int studentID;
+    private String name;
+    private double grade;
+
+    public Student(int studentID, String name, double grade) {
+        this.studentID = studentID;
+        this.name = name;
+        this.grade = grade;
+    }
+}</code></pre></div><div class="panel"><p>נניח ששמרנו אובייקט מסוג <code class="ltr">Student</code> לקובץ <code class="ltr">students.ser</code> כאשר המחלקה נראתה כך.</p></div></div>
+  </div>
+
+  <div class="example">
+    <div class="example-head"><strong>מצב 2: אחרי שינוי המחלקה</strong></div>
+    <div class="example-body"><div class="code-wrap"><pre><code>import java.io.Serializable;
+
+public class Student implements Serializable {
+    private int studentID;
+    private String fullName;   // changed from name to fullName
+    private double grade;
+    private String department; // new field
+
+    public Student(int studentID, String fullName,
+                   double grade, String department) {
+        this.studentID = studentID;
+        this.fullName = fullName;
+        this.grade = grade;
+        this.department = department;
+    }
+}</code></pre></div><div class="panel"><p>כעת המחלקה השתנתה. אם ננסה לקרוא אובייקט ישן שנשמר לפני השינוי, Java עלולה לזהות שהגרסה של המחלקה כבר לא מתאימה.</p><div class="output">java.io.InvalidClassException</div></div></div>
+  </div>
+
+  <div class="example">
+    <div class="example-head"><strong>פתרון מקובל: להגדיר serialVersionUID</strong></div>
+    <div class="example-body"><div class="code-wrap"><pre><code>import java.io.Serializable;
+
+public class Student implements Serializable {
+    private static final long serialVersionUID = 1L;
+
+    private int studentID;
+    private String name;
+    private double grade;
+    private String department;
+
+    public Student(int studentID, String name,
+                   double grade, String department) {
+        this.studentID = studentID;
+        this.name = name;
+        this.grade = grade;
+        this.department = department;
+    }
+}</code></pre></div><div class="panel"><p><code class="ltr">serialVersionUID</code> הוא מספר גרסה קבוע של המחלקה. הוא עוזר ל־Java להבין האם המחלקה שקוראת את הקובץ מתאימה למחלקה ששמרה את הקובץ.</p></div></div>
+  </div>
+
+  <div class="callout good">
+    <strong>הסבר פשוט לסטודנטים:</strong>
+    אפשר לחשוב על <code class="ltr">serialVersionUID</code> כמו מספר גרסה של המחלקה. אם המחלקה השתנתה אבל עדיין רוצים לקרוא קבצים ישנים, שומרים על אותו מספר. אם השינוי גדול ולא רוצים לאפשר קריאת קבצים ישנים, משנים את המספר.
+  </div>
+  <div class="callout warn">
+    בקורס בסיסי אפשר לעבוד גם בלי <code class="ltr">serialVersionUID</code>, אבל בפרויקטים אמיתיים מומלץ להוסיף אותו למחלקות שמממשות <code class="ltr">Serializable</code>.
+  </div>
+</section>
+
+<section class="slide" id="s18" data-title="טעויות נפוצות"><div class="slide-title"><h2>טעויות נפוצות בעבודה עם קבצים</h2><span class="slide-number">18</span></div><div class="grid"><div class="card"><div class="mini-title">הקובץ לא נמצא</div><p>נתיב שגוי או קובץ שלא נמצא בתיקיית הפרויקט.</p></div><div class="card"><div class="mini-title">שוכחים לסגור קובץ</div><p>המידע לא תמיד נכתב בפועל עד שסוגרים את הזרם.</p></div><div class="card"><div class="mini-title">דריסה לא מכוונת</div><p><code class="ltr">new FileWriter("a.txt")</code> דורס תוכן קיים.</p></div><div class="card"><div class="mini-title">מחלקה שלא מממשת Serializable</div><p>אי אפשר לשמור אובייקט אם המחלקה לא מממשת את הממשק <code class="ltr">Serializable</code>.</p></div></div></section>
+
+<section class="slide" id="s19" data-title="סדר עבודה מומלץ לתרגיל">
+  <div class="slide-title"><h2>סדר עבודה מומלץ לתרגיל המסכם</h2><span class="slide-number">19</span></div>
+  <p>לפני שמתחילים לכתוב את כל המערכת בבת אחת, כדאי לעבוד בשלבים. כל שלב צריך לעבוד לפני שממשיכים לשלב הבא.</p>
+  <div class="slide-visual"><div class="illustration-panel"><svg viewBox="0 0 160 160"><defs><linearGradient id="gSteps" x1="0" x2="1"><stop stop-color="#2457d6"/><stop offset="1" stop-color="#14b8a6"/></linearGradient></defs><circle cx="42" cy="42" r="18" fill="url(#gSteps)"/><circle cx="80" cy="80" r="18" fill="url(#gSteps)" opacity=".85"/><circle cx="118" cy="118" r="18" fill="url(#gSteps)" opacity=".7"/><path d="M55 55l12 12M93 93l12 12" stroke="#172033" stroke-width="6" stroke-linecap="round"/><text x="42" y="48" text-anchor="middle" fill="white" font-size="18" font-family="monospace">1</text><text x="80" y="86" text-anchor="middle" fill="white" font-size="18" font-family="monospace">2</text><text x="118" y="124" text-anchor="middle" fill="white" font-size="18" font-family="monospace">3</text></svg></div><div class="visual-points"><div class="visual-point"><div class="num">A</div><b>בונים קטן</b><p>מתחילים ממחלקה אחת פשוטה.</p></div><div class="visual-point"><div class="num">B</div><b>בודקים בכל שלב</b><p>לא ממשיכים לפני שהשלב עובד.</p></div><div class="visual-point"><div class="num">C</div><b>מחברים הכול</b><p>רק בסוף מריצים את כל המערכת.</p></div></div></div>
+  <div class="exercise">
+    <h3>שלבי העבודה המומלצים</h3>
+    <ol>
+      <li>בנו קודם את המחלקה <code class="ltr">Student</code> בלבד.</li>
+      <li>צרו אובייקט אחד של <code class="ltr">Student</code> בתוך <code class="ltr">main</code> ובדקו שההדפסה שלו עובדת.</li>
+      <li>בנו מערך קטן של סטודנטים, למשל בגודל 2 או 3.</li>
+      <li>הוסיפו קליטה מהמשתמש לסטודנט אחד.</li>
+      <li>הרחיבו את הקליטה כך שתמלא את כל המערך.</li>
+      <li>הוסיפו מתודה ששומרת את המערך לקובץ <code class="ltr">students.ser</code>.</li>
+      <li>הוסיפו מתודה שקוראת את המערך מתוך הקובץ.</li>
+      <li>הדפיסו את הסטודנטים שנקראו מהקובץ ובדקו שהם זהים לנתונים שנקלטו.</li>
+      <li>רק בסוף סדרו את הקוד בתוך מתודות ברורות והפעילו הכול מתוך <code class="ltr">main</code>.</li>
+    </ol>
+  </div>
+  <div class="callout warn"><strong>טיפ חשוב:</strong> אם כותבים הכול בבת אחת, קשה למצוא איפה השגיאה. עבודה בשלבים מקטינה את הבלגן ומקלה על Debugging.</div>
+</section>
+
+<section class="slide" id="s20" data-title="תרגיל מסכם — חלק א: מחלקת Student">
+  <div class="slide-title"><h2>תרגיל מסכם — חלק א: מחלקת Student</h2><span class="slide-number">20</span></div>
+  <div class="slide-visual"><div class="illustration-panel"><svg viewBox="0 0 160 160"><defs><linearGradient id="gStudent" x1="0" x2="1"><stop stop-color="#2457d6"/><stop offset="1" stop-color="#14b8a6"/></linearGradient></defs><circle cx="80" cy="50" r="28" fill="#dff7ff" stroke="#2457d6" stroke-width="5"/><path d="M36 132c8-34 80-34 88 0" fill="url(#gStudent)" opacity=".95"/><rect x="24" y="112" width="112" height="24" rx="12" fill="#0f172a" opacity=".18"/><text x="80" y="126" text-anchor="middle" fill="white" font-size="13" font-family="monospace">Serializable</text></svg></div><div class="visual-points"><div class="visual-point"><div class="num">1</div><b>אובייקט</b><p>כל סטודנט מיוצג כאובייקט אחד.</p></div><div class="visual-point"><div class="num">2</div><b>שדות</b><p>האובייקט שומר מזהה, שם, ציון ופקולטה.</p></div><div class="visual-point"><div class="num">3</div><b>שמירה</b><p>כדי לשמור לקובץ, המחלקה מממשת <code class="ltr">Serializable</code>.</p></div></div></div>
+  <div class="exercise">
+    <h3>משימה 1 — בניית מחלקת Student</h3>
+    <p>צרו מחלקה בשם <code class="ltr">Student</code> אשר מייצגת סטודנט אחד במערכת. המחלקה צריכה להיות מתאימה לשמירה בקובץ בעזרת Serialization.</p>
+    <ol>
+      <li>שם המחלקה יהיה <code class="ltr">Student</code>.</li>
+      <li>המחלקה תממש את הממשק <code class="ltr">Serializable</code>.</li>
+      <li>הגדירו במחלקה את השדות הבאים:</li>
+    </ol>
+    <table>
+      <thead><tr><th>שם השדה</th><th>טיפוס</th><th>תיאור</th><th>דוגמה לערך</th></tr></thead>
+      <tbody>
+        <tr><td class="ltr">studentID</td><td class="ltr">int</td><td>מספר מזהה של הסטודנט</td><td class="ltr">101</td></tr>
+        <tr><td class="ltr">name</td><td class="ltr">String</td><td>שם הסטודנט</td><td class="ltr">Ali</td></tr>
+        <tr><td class="ltr">grade</td><td class="ltr">double</td><td>ציון הסטודנט</td><td class="ltr">92.5</td></tr>
+        <tr><td class="ltr">department</td><td class="ltr">String</td><td>שם הפקולטה או החוג</td><td class="ltr">Computer Science</td></tr>
+      </tbody>
+    </table>
+    <ol start="4">
+      <li>בנו Constructor שמקבל את כל ערכי השדות ומאתחל את האובייקט.</li>
+      <li>בנו מתודת <code class="ltr">toString()</code> שמחזירה מחרוזת ברורה עם פרטי הסטודנט.</li>
+      <li>הקפידו על שמות משתנים ברורים ועל כתיבה מסודרת.</li>
+    </ol>
+  </div>
+  <div class="callout warn"><strong>שימו לב:</strong> בשלב זה לא שומרים עדיין לקובץ. קודם בונים מחלקה תקינה שמייצגת סטודנט אחד.</div>
+</section>
+
+<section class="slide" id="s21" data-title="תרגיל מסכם — חלק ב: StudentManagementSystem">
+  <div class="slide-title"><h2>תרגיל מסכם — חלק ב: StudentManagementSystem</h2><span class="slide-number">21</span></div>
+  <div class="slide-visual"><div class="illustration-panel"><svg viewBox="0 0 160 160"><defs><linearGradient id="gSystem" x1="0" x2="1"><stop stop-color="#7c3aed"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs><rect x="24" y="24" width="112" height="88" rx="18" fill="#eef2ff" stroke="#7c3aed" stroke-width="5"/><path d="M46 52h68M46 72h48M46 92h58" stroke="#7c3aed" stroke-width="7" stroke-linecap="round"/><rect x="50" y="112" width="60" height="26" rx="13" fill="url(#gSystem)"/><text x="80" y="130" text-anchor="middle" fill="white" font-size="13" font-family="monospace">.ser</text></svg></div><div class="visual-points"><div class="visual-point"><div class="num">1</div><b>קליטה</b><p>קבלת סטודנטים מהמשתמש.</p></div><div class="visual-point"><div class="num">2</div><b>שמירה</b><p>שמירת המערך לקובץ <code class="ltr">students.ser</code>.</p></div><div class="visual-point"><div class="num">3</div><b>טעינה</b><p>קריאה מהקובץ והדפסה למסך.</p></div></div></div>
+  <div class="exercise">
+    <h3>משימה 2 — בניית מערכת לניהול סטודנטים</h3>
+    <p>צרו מחלקה בשם <code class="ltr">StudentManagementSystem</code>. המחלקה תנהל מערך של סטודנטים, תקלוט נתונים מהמשתמש, תשמור את הסטודנטים לקובץ, תקרא אותם בחזרה ותדפיס אותם למסך.</p>
+    <h3>דרישות המחלקה</h3>
+    <ol>
+      <li>הגדירו מערך מסוג <code class="ltr">Student[]</code> לשמירת הסטודנטים.</li>
+      <li>בנו מתודה שקולטת מהמשתמש סטודנט חדש בעזרת המקלדת ומחזירה אובייקט מסוג <code class="ltr">Student</code>.</li>
+      <li>בנו מתודה שמדפיסה סטודנט אחד למסך בצורה ברורה.</li>
+      <li>בנו מתודה ששומרת את מערך הסטודנטים כ־Object לקובץ בשם <code class="ltr">students.ser</code>.</li>
+      <li>בנו מתודה שקוראת את מערך הסטודנטים מתוך הקובץ <code class="ltr">students.ser</code>.</li>
+      <li>בנו מתודה שמדפיסה את כל הסטודנטים שנקראו מהקובץ.</li>
+      <li>בנו מתודת <code class="ltr">main</code> שיוצרת מופע של המערכת ומפעילה את כל השלבים לפי הסדר.</li>
+    </ol>
+  </div>
+  <div class="example">
+    <div class="example-head"><strong>דוגמת הרצה צפויה</strong><button onclick="runDemo('finalRun')">הצג הרצה</button></div>
+    <div class="example-body"><div class="code-wrap"><pre><code>How many students? 2
+
+Enter student 1 details:
+ID: 101
+Name: Ali
+Grade: 92.5
+Department: Computer Science
+
+Enter student 2 details:
+ID: 102
+Name: Dana
+Grade: 88
+Department: Information Systems
+
+Saving students to students.ser ...
+Students saved successfully.
+
+Loading students from students.ser ...
+Students loaded successfully.
+
+Students list:
+101 - Ali - 92.5 - Computer Science
+102 - Dana - 88.0 - Information Systems</code></pre></div><div class="panel"><label>הרצה</label><div class="run-row"><button onclick="runDemo('finalRun')">הצג פלט</button></div><div id="finalRunOutput" class="output">לחץ "הצג פלט"</div></div></div>
+  </div>
+  <div class="callout good"><strong>מטרת התרגיל:</strong> לחבר בין מחלקות, מערכים, קלט מהמשתמש, כתיבה לקובץ, קריאה מקובץ ו־Serialization.</div>
+  <div class="callout warn"><strong>חשוב:</strong> בשקף זה מוצגות הדרישות ודוגמת ההרצה בלבד, בלי פתרון מלא.</div>
+</section>
+
+<section class="slide" id="s22" data-title="סיכום"><div class="slide-title"><h2>סיכום השיעור</h2><span class="slide-number">22</span></div><table><thead><tr><th>מטרה</th><th>כלים מתאימים</th></tr></thead><tbody><tr><td>קריאת טקסט שורה אחר שורה</td><td class="ltr">BufferedReader + FileReader</td></tr><tr><td>קריאת מספרים וטיפוסים</td><td class="ltr">Scanner</td></tr><tr><td>כתיבת טקסט פשוט</td><td class="ltr">FileWriter, BufferedWriter</td></tr><tr><td>כתיבת טקסט מעוצב</td><td class="ltr">PrintWriter, Formatter</td></tr><tr><td>קריאה וכתיבה של בתים</td><td class="ltr">FileInputStream, FileOutputStream</td></tr><tr><td>שמירת אובייקטים</td><td class="ltr">Serializable, ObjectOutputStream, ObjectInputStream</td></tr></tbody></table><div class="callout good"><strong>הנקודה החשובה:</strong> עבודה עם קבצים מאפשרת לתוכנית לזכור מידע גם אחרי סיום ההרצה.</div></section>
+<div class="footer">Java File I/O & Serialization</div>
+</main></div><div class="present-bar"><button onclick="prevSlide()">הקודם</button><button class="secondary" onclick="endPresentation()">יציאה</button><button onclick="nextSlide()">הבא</button></div>
+<script>
+const slides=[...document.querySelectorAll('.slide')];let current=0;
+
+// שמירת כל השקפים במפה לפי id כדי שלא ייעלמו בגלל עדכוני CSS/מצב מצגת
+const slideById = Object.fromEntries(slides.map(s => [s.id, s]));
+const nav=document.getElementById('nav');slides.forEach((s,i)=>{
+  const a=document.createElement('a');
+  a.href='#'+s.id;
+  a.textContent=(i+1).toString().padStart(2,'0')+' · '+s.dataset.title;
+  a.addEventListener('click', function(e){
+    if(document.body.classList.contains('presentation-mode')){
+      e.preventDefault();
+      current = i;
+      showSlide();
+    }
+  });
+  nav.appendChild(a);
+});
+function updateProgress(){const h=document.documentElement;const sc=h.scrollTop/(h.scrollHeight-h.clientHeight);document.getElementById('topProgress').style.width=(Math.max(0,Math.min(1,sc))*100)+'%'}
+window.addEventListener('scroll',()=>{updateProgress();let active=0;slides.forEach((s,i)=>{if(s.getBoundingClientRect().top<innerHeight*.35)active=i});document.querySelectorAll('nav a').forEach((a,i)=>a.classList.toggle('active',i===active))});
+const io=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting)e.target.classList.add('visible')}),{threshold:.12});slides.forEach(s=>io.observe(s));updateProgress();
+function toggleMobileNav(){const sb=document.getElementById('sidebar');sb.style.display=sb.style.display==='block'?'none':'block';sb.style.position='fixed';sb.style.zIndex=100;sb.style.inset='0 auto 0 0';sb.style.width='310px'}
+function startPresentation(){document.body.classList.add('presentation-mode');current=0;showSlide();burstCenter()}function endPresentation(){
+  document.body.classList.remove('presentation-mode');
+  slides.forEach(s=>{
+    s.hidden=false;
+    s.style.display='';
+    s.style.visibility='';
+    s.style.opacity='';
+    s.classList.add('visible');
+  });
+  slides[current]?.scrollIntoView({behavior:'smooth'});
+}function showSlide(){
+  const isPresentation = document.body.classList.contains('presentation-mode');
+
+  // אל תסמוך רק על class; במצב מצגת נסתיר פיזית כל שקף שאינו נוכחי
+  slides.forEach((s,i)=>{
+    const isCurrent = i === current;
+    s.classList.toggle('current', isCurrent);
+
+    if(isPresentation){
+      s.hidden = !isCurrent;
+      s.style.display = isCurrent ? 'block' : 'none';
+      s.style.visibility = isCurrent ? 'visible' : 'hidden';
+      s.style.opacity = isCurrent ? '1' : '0';
+    }else{
+      s.hidden = false;
+      s.style.display = '';
+      s.style.visibility = '';
+      s.style.opacity = '';
+    }
+  });
+
+  document.querySelectorAll('nav a').forEach((a,i)=>a.classList.toggle('active',i===current));
+  document.getElementById('topProgress').style.width=((current+1)/slides.length*100)+'%';
+
+  const currentSlide = slides[current];
+  if(isPresentation && currentSlide){
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    window.scrollTo(0,0);
+    currentSlide.scrollTop = 0;
+  }
+}function nextSlide(){
+  current = Math.min(slides.length - 1, current + 1);
+  showSlide();
+  requestAnimationFrame(()=>{ if(slides[current]) slides[current].scrollTop = 0; window.scrollTo(0,0); });
+  burstCenter();
+}
+function prevSlide(){
+  current = Math.max(0, current - 1);
+  showSlide();
+  requestAnimationFrame(()=>{ if(slides[current]) slides[current].scrollTop = 0; window.scrollTo(0,0); });
+  burstCenter();
+}document.addEventListener('keydown',e=>{if(!document.body.classList.contains('presentation-mode'))return;if(e.key==='ArrowRight')prevSlide();if(e.key==='ArrowLeft')nextSlide();if(e.key==='Escape')endPresentation()});
+function getActiveElementById(id){
+  const overlay = document.getElementById('presentationOverlay');
+  if(overlay && overlay.classList.contains('active')){
+    const local = overlay.querySelector('#overlaySlide [id="' + id + '"]');
+    if(local) return local;
+  }
+  return document.getElementById(id);
+}
+function resetInput(id,val){
+  const el = getActiveElementById(id);
+  if(el) el.value = val;
+}
+function markRun(type){
+  const out = getActiveElementById(type+'Output') || getActiveElementById('finalRunOutput');
+  const ex = out?.closest('.example');
+  if(ex){ex.classList.add('is-running');setTimeout(()=>ex.classList.remove('is-running'),800)}
+}
+function runDemo(type){markRun(type);const out=id=>getActiveElementById(id);if(type==='fileReader'){out('fileReaderOutput').textContent=out('fileReaderInput').value}else if(type==='bufferedReader'){out('bufferedReaderOutput').textContent=out('bufferedReaderInput').value.split(/\n/).map((x,i)=>(i+1)+': '+x).join('\n')}else if(type==='scannerSum'){const nums=(out('scannerSumInput').value.match(/-?\d+/g)||[]).map(Number);out('scannerSumOutput').textContent='Numbers: '+nums.join(', ')+'\nSum = '+nums.reduce((a,b)=>a+b,0)}else if(type==='tokenizer'){const p=out('tokenizerInput').value.split(',').map(x=>x.trim());out('tokenizerOutput').textContent='ID: '+(p[0]||'')+'\nName: '+(p[1]||'')+'\nGrade: '+(p[2]||'')+'\nDepartment: '+(p[3]||'')}else if(type==='fileWriter'){out('fileWriterOutput').textContent='Data was written successfully\n\n--- output.txt ---\n'+out('fileWriterInput').value}else if(type==='printWriter'){const lines=out('printWriterInput').value.split(/\n/).filter(Boolean);out('printWriterOutput').textContent='Student Report\n--------------\n'+lines.map(l=>{const [n,g]=l.split(',');return (n||'').padEnd(10)+' '+Number(g||0).toFixed(2)}).join('\n')}else if(type==='formatter'){const lines=out('formatterInput').value.split(/\n/).filter(Boolean);out('formatterOutput').textContent='Name          Grade\n'+lines.map(l=>{const [n,g]=l.split(',');return (n||'').padEnd(10)+' '+Number(g||0).toFixed(2).padStart(8)}).join('\n')}else if(type==='binaryCopy'){const bytes=(out('binaryCopyInput').value.match(/\d+/g)||[]).map(Number);out('binaryCopyOutput').textContent='Reading bytes...\n'+bytes.join(' ')+'\nWriting to copy.png...\nFile copied successfully'}else if(type==='fileOutputStream'){
+const nl=String.fromCharCode(10);
+const bytes=out('fileOutputStreamInput').value.replaceAll(nl,' ').split(' ').filter(Boolean).map(Number);
+out('fileOutputStreamOutput').textContent='Opening letters.dat for writing...'+nl+'Writing bytes: '+bytes.join(' ')+nl+'Binary data was written successfully';
+}else if(type==='fileInputStream'){
+const nl=String.fromCharCode(10);
+const bytes=out('fileInputStreamInput').value.replaceAll(nl,' ').split(' ').filter(Boolean).map(Number);
+out('fileInputStreamOutput').textContent=bytes.map(b=>'Byte: '+b).join(nl)+nl+'End of file: -1';
+}else if(type==='studentObj'){const p=out('studentObjInput').value.split(',').map(x=>x.trim());out('studentObjOutput').textContent='Student object created:\nStudent{ studentID='+p[0]+', name='+p[1]+', grade='+p[2]+', department='+p[3]+' }'}else if(type==='finalRun'){
+  const finalText = `How many students? 2
+
+Enter student 1 details:
+ID: 101
+Name: Ali
+Grade: 92.5
+Department: Computer Science
+
+Enter student 2 details:
+ID: 102
+Name: Dana
+Grade: 88
+Department: Information Systems
+
+Saving students to students.ser ...
+Students saved successfully.
+
+Loading students from students.ser ...
+Students loaded successfully.
+
+Students list:
+101 - Ali - 92.5 - Computer Science
+102 - Dana - 88.0 - Information Systems`;
+  out('finalRunOutput').textContent = finalText;
+}
+}
+function animateFlow(id){const el=document.getElementById(id);el.classList.remove('replay');void el.offsetWidth;el.classList.add('replay');burstCenter()}
+function burst(x,y){for(let i=0;i<18;i++){const s=document.createElement('span');s.className='spark';const a=Math.random()*Math.PI*2,d=40+Math.random()*120;s.style.left=x+'px';s.style.top=y+'px';s.style.setProperty('--dx',Math.cos(a)*d+'px');s.style.setProperty('--dy',Math.sin(a)*d+'px');document.body.appendChild(s);setTimeout(()=>s.remove(),760)}}function burstCenter(){burst(innerWidth/2,innerHeight/2)}document.addEventListener('click',e=>{if(e.target.matches('button,.chip'))burst(e.clientX,e.clientY)});
+const c=document.getElementById('magicCanvas'),ctx=c.getContext('2d');let particles=[];function resize(){c.width=innerWidth;c.height=innerHeight;particles=Array.from({length:Math.min(100,Math.floor(innerWidth/14))},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:1+Math.random()*2.4,vx:(Math.random()-.5)*.4,vy:(Math.random()-.5)*.4,a:.25+Math.random()*.45}))}resize();addEventListener('resize',resize);function draw(){ctx.clearRect(0,0,c.width,c.height);for(const p of particles){p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>c.width)p.vx*=-1;if(p.y<0||p.y>c.height)p.vy*=-1;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle='rgba(36,87,214,'+p.a+')';ctx.fill()}for(let i=0;i<particles.length;i++){for(let j=i+1;j<particles.length;j++){const a=particles[i],b=particles[j],dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy);if(d<110){ctx.strokeStyle='rgba(6,182,212,'+(1-d/110)*.22+')';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}}}requestAnimationFrame(draw)}draw();
+
+// תיקון גלילה במצב מצגת: הגלילה מופנית לשקף הנוכחי עצמו
+function scrollCurrentPresentationSlide(delta){
+  if(!document.body.classList.contains('presentation-mode')) return false;
+  const slide = slides[current];
+  if(!slide) return false;
+  slide.scrollTop += delta;
+  return true;
+}
+
+document.addEventListener('wheel', function(e){
+  if(!document.body.classList.contains('presentation-mode')) return;
+  const tag = (e.target && e.target.tagName || '').toLowerCase();
+  if(tag === 'textarea') return;
+  e.preventDefault();
+  scrollCurrentPresentationSlide(e.deltaY);
+}, {passive:false});
+
+document.addEventListener('keydown', function(e){
+  if(!document.body.classList.contains('presentation-mode')) return;
+  if(e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' '){
+    e.preventDefault();
+    scrollCurrentPresentationSlide(window.innerHeight * 0.72);
+  }
+  if(e.key === 'ArrowUp' || e.key === 'PageUp'){
+    e.preventDefault();
+    scrollCurrentPresentationSlide(-window.innerHeight * 0.72);
+  }
+});
+
+
+/* =========================================================
+   FINAL STABLE PRESENTATION MODE
+   This block overrides the older presentation logic and keeps
+   only ONE real slide visible at a time.
+   ========================================================= */
+(function(){
+  function allSlides(){ return Array.from(document.querySelectorAll('main > .slide')); }
+
+  window.applyStablePresentationSlide = function(){
+    const list = allSlides();
+    const isPresentation = document.body.classList.contains('presentation-mode');
+    const mainEl = document.querySelector('main');
+
+    if(!isPresentation){
+      if(mainEl){
+        mainEl.style.position = '';
+        mainEl.style.inset = '';
+        mainEl.style.width = '';
+        mainEl.style.height = '';
+        mainEl.style.overflow = '';
+        mainEl.style.padding = '';
+        mainEl.style.maxWidth = '';
+      }
+      list.forEach(s => {
+        s.hidden = false;
+        s.classList.remove('current');
+        s.style.display = '';
+        s.style.position = '';
+        s.style.inset = '';
+        s.style.width = '';
+        s.style.height = '';
+        s.style.maxHeight = '';
+        s.style.overflowY = '';
+        s.style.overflowX = '';
+        s.style.margin = '';
+        s.style.borderRadius = '';
+        s.style.zIndex = '';
+        s.style.padding = '';
+        s.style.paddingBottom = '';
+        s.style.boxShadow = '';
+        s.style.border = '';
+        s.style.transform = '';
+        s.style.opacity = '';
+        s.style.visibility = '';
+      });
+      return;
+    }
+
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+
+    if(mainEl){
+      mainEl.style.position = 'fixed';
+      mainEl.style.inset = '0';
+      mainEl.style.width = '100vw';
+      mainEl.style.height = '100vh';
+      mainEl.style.overflow = 'hidden';
+      mainEl.style.padding = '0';
+      mainEl.style.maxWidth = 'none';
+      mainEl.style.zIndex = '5000';
+    }
+
+    list.forEach((s,i) => {
+      const isCurrent = i === current;
+      s.hidden = !isCurrent;
+      s.classList.toggle('current', isCurrent);
+
+      if(isCurrent){
+        s.style.display = 'block';
+        s.style.position = 'fixed';
+        s.style.inset = '0';
+        s.style.width = '100vw';
+        s.style.height = '100vh';
+        s.style.maxHeight = '100vh';
+        s.style.overflowY = 'auto';
+        s.style.overflowX = 'hidden';
+        s.style.margin = '0';
+        s.style.borderRadius = '0';
+        s.style.zIndex = '5100';
+        s.style.padding = '56px 84px 190px';
+        s.style.paddingBottom = '190px';
+        s.style.boxShadow = 'none';
+        s.style.border = '0';
+        s.style.transform = 'none';
+        s.style.opacity = '1';
+        s.style.visibility = 'visible';
+        s.scrollTop = 0;
+      }else{
+        s.style.display = 'none';
+        s.style.position = 'fixed';
+        s.style.inset = '0';
+        s.style.width = '100vw';
+        s.style.height = '100vh';
+        s.style.overflowY = 'hidden';
+        s.style.zIndex = '-1';
+        s.style.opacity = '0';
+        s.style.visibility = 'hidden';
+      }
+    });
+
+    document.querySelectorAll('nav a').forEach((a,i)=>a.classList.toggle('active', i === current));
+    const progress = document.getElementById('topProgress');
+    if(progress) progress.style.width = ((current + 1) / list.length * 100) + '%';
+  };
+
+  window.showSlide = function(){
+    applyStablePresentationSlide();
+  };
+
+  window.startPresentation = function(){
+    slides.splice && false;
+    current = Math.max(0, Math.min(current || 0, allSlides().length - 1));
+    document.body.classList.add('presentation-mode');
+    applyStablePresentationSlide();
+    if(typeof burstCenter === 'function') burstCenter();
+  };
+
+  window.endPresentation = function(){
+    const list = allSlides();
+    const selected = list[current];
+    document.body.classList.remove('presentation-mode');
+    document.documentElement.style.overflow = '';
+    document.body.style.overflow = '';
+    applyStablePresentationSlide();
+    if(selected) selected.scrollIntoView({behavior:'smooth', block:'start'});
+  };
+
+  window.nextSlide = function(){
+    const list = allSlides();
+    current = Math.min(list.length - 1, current + 1);
+    applyStablePresentationSlide();
+    if(typeof burstCenter === 'function') burstCenter();
+  };
+
+  window.prevSlide = function(){
+    current = Math.max(0, current - 1);
+    applyStablePresentationSlide();
+    if(typeof burstCenter === 'function') burstCenter();
+  };
+
+  window.scrollCurrentPresentationSlide = function(delta){
+    if(!document.body.classList.contains('presentation-mode')) return false;
+    const list = allSlides();
+    const slide = list[current];
+    if(!slide) return false;
+    slide.scrollTop += delta;
+    return true;
+  };
+})();
+
+
+/* =========================================================
+   V15: Robust overlay presentation mode.
+   Instead of trying to make the original long page behave like slides,
+   we render only the current slide inside a clean fullscreen overlay.
+   This prevents content from other slides/images from appearing.
+   ========================================================= */
+(function(){
+  function getSlides(){ return Array.from(document.querySelectorAll('main > .slide')); }
+
+  function ensureOverlay(){
+    let overlay = document.getElementById('presentationOverlay');
+    if(overlay) return overlay;
+
+    overlay = document.createElement('div');
+    overlay.id = 'presentationOverlay';
+    overlay.innerHTML = `
+      <div class="overlay-slide" id="overlaySlide"></div>
+      <div class="overlay-controls">
+        <button type="button" id="overlayPrev">הקודם</button>
+        <button type="button" class="secondary" id="overlayExit">יציאה</button>
+        <button type="button" id="overlayNext">הבא</button>
+      </div>
+      <div class="overlay-counter" id="overlayCounter"></div>
+    `;
+    document.body.appendChild(overlay);
+
+    overlay.querySelector('#overlayPrev').addEventListener('click', function(){ window.prevSlide(); });
+    overlay.querySelector('#overlayNext').addEventListener('click', function(){ window.nextSlide(); });
+    overlay.querySelector('#overlayExit').addEventListener('click', function(){ window.endPresentation(); });
+
+    return overlay;
+  }
+
+  function bindOverlayButtons(container){
+    container.querySelectorAll('[onclick]').forEach(function(el){
+      const code = el.getAttribute('onclick') || '';
+      el.removeAttribute('onclick');
+      el.addEventListener('click', function(e){
+        e.preventDefault();
+        try { Function(code).call(el); } catch(err) { console.error(err); }
+      });
+    });
+  }
+
+  window.renderOverlaySlide = function(){
+    const list = getSlides();
+    const overlay = ensureOverlay();
+    const holder = overlay.querySelector('#overlaySlide');
+    const counter = overlay.querySelector('#overlayCounter');
+
+    current = Math.max(0, Math.min(current || 0, list.length - 1));
+    const original = list[current];
+    if(!original) return;
+
+    const clone = original.cloneNode(true);
+    clone.hidden = false;
+    clone.classList.add('current');
+    clone.style.display = 'block';
+    clone.style.visibility = 'visible';
+    clone.style.opacity = '1';
+
+    holder.innerHTML = '';
+    holder.appendChild(clone);
+    holder.scrollTop = 0;
+    window.scrollTo(0,0);
+
+    counter.textContent = (current + 1) + ' / ' + list.length;
+
+    const progress = document.getElementById('topProgress');
+    if(progress) progress.style.width = ((current + 1) / list.length * 100) + '%';
+
+    bindOverlayButtons(holder);
+  };
+
+  window.startPresentation = function(){
+    const overlay = ensureOverlay();
+    document.body.classList.add('overlay-presentation-active');
+    overlay.classList.add('active');
+    renderOverlaySlide();
+    if(typeof burstCenter === 'function') burstCenter();
+  };
+
+  window.endPresentation = function(){
+    const overlay = ensureOverlay();
+    overlay.classList.remove('active');
+    document.body.classList.remove('overlay-presentation-active');
+    const list = getSlides();
+    if(list[current]) list[current].scrollIntoView({behavior:'smooth', block:'start'});
+  };
+
+  window.nextSlide = function(){
+    const list = getSlides();
+    current = Math.min(list.length - 1, current + 1);
+    renderOverlaySlide();
+    if(typeof burstCenter === 'function') burstCenter();
+  };
+
+  window.prevSlide = function(){
+    current = Math.max(0, current - 1);
+    renderOverlaySlide();
+    if(typeof burstCenter === 'function') burstCenter();
+  };
+
+  window.showSlide = function(){
+    if(document.body.classList.contains('overlay-presentation-active')) renderOverlaySlide();
+  };
+
+  window.scrollCurrentPresentationSlide = function(delta){
+    const overlay = document.getElementById('presentationOverlay');
+    if(!overlay || !overlay.classList.contains('active')) return false;
+    const holder = overlay.querySelector('#overlaySlide');
+    if(!holder) return false;
+    holder.scrollTop += delta;
+    return true;
+  };
+
+  document.addEventListener('keydown', function(e){
+    const overlay = document.getElementById('presentationOverlay');
+    if(!overlay || !overlay.classList.contains('active')) return;
+
+    if(e.key === 'Escape'){
+      e.preventDefault();
+      window.endPresentation();
+    }
+    if(e.key === 'ArrowLeft'){
+      e.preventDefault();
+      window.nextSlide();
+    }
+    if(e.key === 'ArrowRight'){
+      e.preventDefault();
+      window.prevSlide();
+    }
+    if(e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' '){
+      e.preventDefault();
+      window.scrollCurrentPresentationSlide(window.innerHeight * 0.72);
+    }
+    if(e.key === 'ArrowUp' || e.key === 'PageUp'){
+      e.preventDefault();
+      window.scrollCurrentPresentationSlide(-window.innerHeight * 0.72);
+    }
+  }, true);
+
+  document.addEventListener('wheel', function(e){
+    const overlay = document.getElementById('presentationOverlay');
+    if(!overlay || !overlay.classList.contains('active')) return;
+    const tag = (e.target && e.target.tagName || '').toLowerCase();
+    if(tag === 'textarea') return;
+    e.preventDefault();
+    window.scrollCurrentPresentationSlide(e.deltaY);
+  }, {passive:false, capture:true});
+})();
+</script>
+</body>
+</html>
